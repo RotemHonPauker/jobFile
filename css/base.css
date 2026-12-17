@@ -174,3 +174,41 @@ a{
   background:var(--accent);
   color:var(--accent-ink);
 }
+
+/* ---------------- minimum-screen-width gate ---------------- */
+/* Hidden by default (and the real app shown); the media query below flips
+   both below 1024px. #appRoot holds everything else in index.html. */
+.screenGate{
+  display:none;
+}
+#appRoot{
+  display:block;
+}
+@media (max-width: 1023px){
+  .screenGate{
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    min-height:100vh;
+    padding:32px;
+    background:var(--bg);
+  }
+  #appRoot{
+    display:none;
+  }
+}
+.screenGateCard{
+  max-width:360px;
+  text-align:center;
+}
+.screenGateCard h2{
+  margin:0 0 10px;
+  font-size:18px;
+  color:var(--text);
+}
+.screenGateCard p{
+  margin:0;
+  font-size:14px;
+  color:var(--text-dim);
+  line-height:1.5;
+}

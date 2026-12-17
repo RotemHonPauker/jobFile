@@ -7,7 +7,8 @@
 // written to the table via "Update table from this chat". That's by design:
 // the table is the one durable record, not the conversation.
 
-import { getAllRows, putRow, deleteRow as dbDeleteRow } from './db.js';
+import { getAllRows, putRow, deleteRow as dbDeleteRow, clearRows, putAllRows } from './db.js';
+import { exportToExcel, readWorkbookFile, planImport, finalizeImport, countsByDestination, hasOverflow } from './exportImport.js';
 import {
   getApiKey,
   getColumns,
@@ -562,6 +563,159 @@ function applyPanelSide(side) {
   renderAll();
 }
 
+/* ---------------- export / import (Excel) ---------------- */
+function showDataMsg(text) {
+  document.getElementById('dataMsg').textContent = text;
+}
+
+function initDataSettings() {
+  document.getElementById('exportDataBtn').addEventListener('click', () => {
+    exportToExcel(state.rows, state.columns, state.groups);
+  });
+  document.getElementById('importDataBtn').addEventListener('click', () => {
+    document.getElementById('importFileInput').click();
+  });
+  document.getElementById('importFileInput').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = ''; // so picking the same file again still fires 'change'
+    if (file) await handleImportFile(file);
+  });
+}
+
+async function handleImportFile(file) {
+  showDataMsg('');
+  let sheets;
+  try {
+    sheets = await readWorkbookFile(file);
+  } catch (err) {
+    showDataMsg("Couldn't read that file: " + fmtErr(err));
+    return;
+  }
+  const plan = planImport(sheets);
+  if (plan.error) {
+    showDataMsg(plan.error);
+    return;
+  }
+
+  if (hasOverflow(plan.assignments)) {
+    openImportMapModal(plan);
+    return;
+  }
+  await confirmAndApplyImport(plan.parsedSheets, plan.assignments, plan.rowCount);
+}
+
+async function confirmAndApplyImport(parsedSheets, assignments, rowCount) {
+  const ok = await askConfirm(
+    'Import from Excel?',
+    'This replaces everything currently in the table - all tabs, columns and opportunities.',
+    "This can't be undone.",
+    'Import'
+  );
+  if (!ok) return;
+  await applyImport(parsedSheets, assignments, rowCount);
+}
+
+async function applyImport(parsedSheets, assignments, rowCount) {
+  const { groups, columns, rows } = finalizeImport(parsedSheets, assignments, rowCount);
+  saveGroups(groups);
+  saveColumns(columns);
+  await clearRows();
+  await putAllRows(rows);
+
+  state.groups = groups;
+  state.columns = columns;
+  state.rows = rows;
+  state.activeGroup = groups[0] ? groups[0].id : '';
+  setActiveGroup(state.activeGroup);
+  renderAll();
+  showDataMsg('Imported ' + rows.length + ' opportunities across ' + groups.length + ' tab' + (groups.length === 1 ? '' : 's') + '.');
+}
+
+// Only reached when some tab would end up with more than 7 columns (see
+// hasOverflow) - lets the person move columns to another tab, or a brand
+// new one, before anything is actually written.
+function openImportMapModal(plan) {
+  const { parsedSheets, assignments, rowCount } = plan;
+  const sheetNames = parsedSheets.map((s) => s.name);
+  const extraTabs = [];
+  const list = document.getElementById('importMapList');
+  const countsEl = document.getElementById('importMapCounts');
+  const err = document.getElementById('importMapErr');
+  const newTabInput = document.getElementById('importMapNewTabName');
+
+  function allTabNames() {
+    return Array.from(new Set([...sheetNames, ...extraTabs, ...assignments.map((a) => a.destination)]));
+  }
+
+  function renderCounts() {
+    const counts = countsByDestination(assignments);
+    countsEl.innerHTML = '';
+    allTabNames().forEach((name) => {
+      const n = counts[name] || 0;
+      const span = document.createElement('span');
+      span.className = 'importMapCount' + (n > MAX_COLUMNS_PER_GROUP ? ' over' : '');
+      span.textContent = name + ': ' + n + '/' + MAX_COLUMNS_PER_GROUP;
+      countsEl.appendChild(span);
+    });
+  }
+
+  function renderList() {
+    list.innerHTML = '';
+    const names = allTabNames();
+    assignments.forEach((a) => {
+      const row = document.createElement('div');
+      row.className = 'importMapRow';
+      const label = document.createElement('span');
+      label.className = 'importMapLabel';
+      label.title = a.label + ' (from ' + a.sheet + ')';
+      label.textContent = a.label + ' (from ' + a.sheet + ')';
+      const select = document.createElement('select');
+      names.forEach((name) => {
+        const opt = document.createElement('option');
+        opt.value = name;
+        opt.textContent = name;
+        if (name === a.destination) opt.selected = true;
+        select.appendChild(opt);
+      });
+      select.addEventListener('change', () => {
+        a.destination = select.value;
+        err.textContent = '';
+        renderCounts();
+      });
+      row.appendChild(label);
+      row.appendChild(select);
+      list.appendChild(row);
+    });
+  }
+
+  err.textContent = '';
+  newTabInput.value = '';
+  renderCounts();
+  renderList();
+  document.getElementById('importMapModal').classList.add('open');
+
+  document.getElementById('importMapAddTab').onclick = () => {
+    const name = newTabInput.value.trim();
+    if (!name) return;
+    if (!allTabNames().includes(name)) extraTabs.push(name);
+    newTabInput.value = '';
+    renderList();
+    renderCounts();
+  };
+
+  document.getElementById('importMapCancel').onclick = () => {
+    document.getElementById('importMapModal').classList.remove('open');
+  };
+  document.getElementById('importMapConfirm').onclick = async () => {
+    if (hasOverflow(assignments)) {
+      err.textContent = 'At least one tab still has more than ' + MAX_COLUMNS_PER_GROUP + ' columns. Move more columns before continuing.';
+      return;
+    }
+    document.getElementById('importMapModal').classList.remove('open');
+    await confirmAndApplyImport(parsedSheets, assignments, rowCount);
+  };
+}
+
 /* ---------------- chats: in-memory only, never persisted ---------------- */
 function createChat(title, linkedRowIds) {
   const chat = {
@@ -850,6 +1004,7 @@ async function boot() {
   initConfirmModal();
   initReviewModal();
   initSettingsModal();
+  initDataSettings();
   initNewChatModal(() => state.rows, createChat);
   initEditLinksModal((chatId, rowIds) => {
     const chat = state.chats.find((c) => c.id === chatId);

@@ -167,6 +167,60 @@
 .settingsSection{
   margin-bottom:18px;
 }
+.dataActions{
+  display:flex;
+  gap:8px;
+}
+.importMapCounts{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  margin-bottom:10px;
+}
+.importMapCount{
+  font-size:12px;
+  padding:3px 8px;
+  border-radius:999px;
+  background:var(--surface-2);
+  color:var(--text-dim);
+}
+.importMapCount.over{
+  background:var(--danger-soft);
+  color:var(--danger);
+  font-weight:600;
+}
+.importMapList{
+  max-height:240px;
+  overflow-y:auto;
+  border:1px solid var(--border);
+  border-radius:10px;
+  padding:8px;
+  margin-top:10px;
+}
+.importMapRow{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  padding:5px 2px;
+}
+.importMapLabel{
+  font-size:13px;
+  color:var(--text);
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.importMapRow select{
+  padding:6px 8px;
+  border:1px solid var(--border);
+  border-radius:8px;
+  background:var(--bg);
+  color:var(--text);
+  font-size:12.5px;
+  flex:0 0 auto;
+  max-width:160px;
+}
 .settingsSection h3{
   font-size:13px;
   color:var(--text-dim);

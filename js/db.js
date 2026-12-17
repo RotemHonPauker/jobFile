@@ -79,7 +79,36 @@ function del(storeName, id) {
   );
 }
 
+function clearStore(storeName) {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).clear();
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      })
+  );
+}
+
+function putAll(storeName, records) {
+  return openDb().then(
+    (db) =>
+      new Promise((resolve, reject) => {
+        const tx = db.transaction(storeName, 'readwrite');
+        const store = tx.objectStore(storeName);
+        records.forEach((r) => store.put(r));
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      })
+  );
+}
+
 /* ---------------- rows (opportunities) ---------------- */
 export const getAllRows = () => getAll(STORE_ROWS, 'createdAt');
 export const putRow = (row) => put(STORE_ROWS, row);
 export const deleteRow = (id) => del(STORE_ROWS, id);
+// Used by Import (see js/exportImport.js): wipe every existing row, then
+// write the freshly-imported ones, in one transaction each.
+export const clearRows = () => clearStore(STORE_ROWS);
+export const putAllRows = (rows) => putAll(STORE_ROWS, rows);

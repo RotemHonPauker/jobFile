@@ -20,6 +20,18 @@
 </head>
 <body>
 
+<!-- Shown instead of the app below 1024px wide (see css/base.css); the app
+     itself isn't built for a narrower screen, so this avoids a broken,
+     half-usable layout on phones and small tablets. -->
+<div class="screenGate" id="screenGate">
+  <div class="screenGateCard">
+    <h2>Job File needs a wider screen</h2>
+    <p>This app isn't designed for small screens yet. Please open it on a laptop or desktop, with the browser window at least 1024px wide.</p>
+  </div>
+</div>
+
+<div id="appRoot">
+
 <!-- ===================== HEADER ===================== -->
 <div class="topbar">
   <div>
@@ -159,8 +171,40 @@
       <button class="btn" id="changeApiKeyBtn">Change API key</button>
     </div>
 
+    <div class="settingsSection">
+      <h3>Data</h3>
+      <p class="settingsHint">Export the whole table to an Excel file (one sheet per tab), or import one back - importing replaces everything currently in the table.</p>
+      <div class="dataActions">
+        <button class="btn" id="exportDataBtn">Export to Excel</button>
+        <button class="btn" id="importDataBtn">Import from Excel</button>
+        <input type="file" id="importFileInput" accept=".xlsx" style="display:none;">
+      </div>
+      <div class="errText" id="dataMsg"></div>
+    </div>
+
     <div class="modalActions">
       <button class="btn btn-primary" id="settingsClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Shown only when an imported file has a tab with more than 7 columns
+     (see js/exportImport.js) - lets the person move the extras to another
+     tab, or a new one, before the import actually happens. -->
+<div class="modalOverlay" id="importMapModal">
+  <div class="modalCard" style="max-width:480px;">
+    <h2>Some tabs have too many columns</h2>
+    <p>Each tab can hold at most 7 columns. Move extra columns to another tab, or add a new one, before importing.</p>
+    <div class="importMapCounts" id="importMapCounts"></div>
+    <div class="addColRow">
+      <input type="text" id="importMapNewTabName" placeholder="New tab name">
+      <button class="btn" id="importMapAddTab" type="button">Add tab</button>
+    </div>
+    <div class="importMapList" id="importMapList"></div>
+    <div class="errText" id="importMapErr"></div>
+    <div class="modalActions">
+      <button class="btn" id="importMapCancel">Cancel</button>
+      <button class="btn btn-primary" id="importMapConfirm">Import</button>
     </div>
   </div>
 </div>
@@ -210,6 +254,11 @@
   </div>
 </div>
 
+</div><!-- #appRoot -->
+
+<!-- SheetJS (xlsx), vendored locally so export/import work without a CDN -
+     exposes the global window.XLSX used by js/exportImport.js. -->
+<script src="js/vendor/xlsx.full.min.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>
