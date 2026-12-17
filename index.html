@@ -32,27 +32,32 @@
 
 <div id="appRoot">
 
-<!-- ===================== HEADER ===================== -->
-<div class="topbar">
-  <div>
-    <h1>Job File</h1>
-    <div class="sub" id="rowCount">Loading…</div>
-  </div>
-  <button class="btn btn-icon" id="settingsBtn" title="Settings" aria-label="Settings">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.863 1.002 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
-  </button>
-  <button class="btn" id="newChatBtn">
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-    New chat
-  </button>
-</div>
+<!-- No header: the settings button lives in the tabs row (first among the
+     tabs) and the new-chat button lives in the table's own header row,
+     above the row-select checkboxes - both built in js/table.js, since
+     that's where they now live. -->
 
-<!-- ===================== MAIN LAYOUT: table ===================== -->
-<div class="mainLayout">
-  <div class="errText" id="tabMsg"></div>
-  <div class="tableWrap" id="tableWrap">
-    <div class="sub">Loading…</div>
+<!-- ===================== SPLIT LAYOUT: table + chat panels side by side ===================== -->
+<!-- .side-left/.side-right (set in app.js from the Settings "Chat panel
+     side" choice) just flips flex-direction, so the DOM order below never
+     needs to change - see initPanelResize in app.js for the draggable
+     splitter between the two sides. -->
+<div class="splitLayout side-right" id="splitLayout">
+  <div class="mainLayout">
+    <div class="errText" id="tabMsg"></div>
+    <div class="tableWrap" id="tableWrap">
+      <div class="sub">Loading…</div>
+    </div>
   </div>
+
+  <div class="panelResizeHandle" id="panelResizeHandle" title="Drag to resize"></div>
+
+  <!-- A single open chat at a time (see MAX_OPEN_PANELS in app.js), filling
+       this column's full height (see js/chatPanel.js) - always reserved at
+       its dragged width, chat open or not, so the table's width never
+       shifts just from opening or closing a chat; shows a placeholder when
+       empty. -->
+  <div class="panelsLayer" id="panelsLayer"></div>
 </div>
 
 <!-- ===================== INLINE CELL EDITOR (overlay) ===================== -->
@@ -112,28 +117,11 @@
   </div>
 </div>
 
-<!-- ===================== CHAT PANELS (floating, docked left/right) ===================== -->
-<div class="panelsLayer" id="panelsLayer"></div>
-
 <!-- ===================== MODALS ===================== -->
-<div class="modalOverlay" id="newChatModal">
-  <div class="modalCard">
-    <h2>New chat</h2>
-    <div class="field">
-      <label for="newChatTitle">Title (optional)</label>
-      <input type="text" id="newChatTitle" placeholder="Defaults to the linked opportunity name(s)">
-    </div>
-    <div class="field">
-      <label>Link to opportunity (optional, pick any number)</label>
-      <div class="rowPicker" id="newChatRowPicker"></div>
-    </div>
-    <div class="modalActions">
-      <button class="btn" id="newChatCancel">Cancel</button>
-      <button class="btn btn-primary" id="newChatConfirm">Create chat</button>
-    </div>
-  </div>
-</div>
-
+<!-- Starting a chat has no modal of its own anymore: check opportunities
+     right in the table (see .rowChatSelect in js/table.js), then click the
+     New chat / Start chat (N) button in the table's own header row (see
+     tableHandlers.onNewChat in js/app.js). -->
 <div class="modalOverlay" id="editLinksModal">
   <div class="modalCard">
     <h2>Linked opportunities</h2>

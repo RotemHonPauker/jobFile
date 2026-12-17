@@ -1,15 +1,16 @@
-// Modal wiring: new-chat (with a row picker), editing a chat's linked rows,
-// delete confirmation, and the one-time Gemini API key setup gate (same
-// blocking-screen pattern Fraza uses for its Supabase/Gemini keys).
+// Modal wiring: editing an existing chat's linked rows, delete confirmation,
+// and the one-time Gemini API key setup gate (same blocking-screen pattern
+// Fraza uses for its Supabase/Gemini keys).
 // Adding an opportunity itself has no modal of its own - it happens by
 // typing straight into the table's own draft row (see DRAFT_ROW_ID in
-// table.js and createRowFromDraft in app.js).
+// table.js and createRowFromDraft in app.js). Starting a NEW chat has no
+// modal either anymore - see initNewChatButton in app.js.
 
 import { h, rowLabel } from './utils.js';
 import { testApiKey } from './gemini.js';
 import { setApiKey } from './storage.js';
 
-/* ---------------- row picker (shared by new-chat and edit-links) ---------------- */
+/* ---------------- row picker (used by edit-links) ---------------- */
 function buildRowPicker(containerEl, rows, selectedIds) {
   containerEl.innerHTML = '';
   if (rows.length === 0) {
@@ -31,27 +32,6 @@ function buildRowPicker(containerEl, rows, selectedIds) {
 
 function readSelectedRowIds(containerEl) {
   return [...containerEl.querySelectorAll('input[type=checkbox]:checked')].map((cb) => cb.dataset.rowId);
-}
-
-/* ---------------- new chat ---------------- */
-export function openNewChatModal(rows) {
-  document.getElementById('newChatTitle').value = '';
-  buildRowPicker(document.getElementById('newChatRowPicker'), rows, []);
-  document.getElementById('newChatModal').classList.add('open');
-  setTimeout(() => document.getElementById('newChatTitle').focus(), 30);
-}
-
-export function initNewChatModal(getRows, onConfirm) {
-  document.getElementById('newChatBtn').addEventListener('click', () => openNewChatModal(getRows()));
-  document.getElementById('newChatCancel').addEventListener('click', () => {
-    document.getElementById('newChatModal').classList.remove('open');
-  });
-  document.getElementById('newChatConfirm').addEventListener('click', () => {
-    const title = document.getElementById('newChatTitle').value.trim();
-    const rowIds = readSelectedRowIds(document.getElementById('newChatRowPicker'));
-    document.getElementById('newChatModal').classList.remove('open');
-    onConfirm(title, rowIds);
-  });
 }
 
 /* ---------------- edit linked rows for an existing chat ---------------- */

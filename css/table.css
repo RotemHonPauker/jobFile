@@ -1,9 +1,36 @@
 /* The opportunities table: layout, sticky columns, tabs (with per-tab
    color), manual column/row resizing, the star toggle, the inline cell
    editor, and the "add a row" empty state. */
+/* ---------- split layout: table on one side, chat panels on the other ---------- */
+/* .side-left reverses the row so .panelsLayer (last in the DOM - see
+   index.html) appears first instead, without touching the DOM order
+   itself - see initPanelResize in app.js for the matching drag-direction
+   flip. */
+.splitLayout{
+  flex:1 1 auto;
+  display:flex;
+  min-height:0;
+  overflow:hidden;
+}
+.splitLayout.side-left{
+  flex-direction:row-reverse;
+}
+.panelResizeHandle{
+  flex:0 0 auto;
+  width:6px;
+  cursor:col-resize;
+  background:transparent;
+  position:relative;
+}
+.panelResizeHandle:hover,
+.panelResizeHandle.dragging{
+  background:var(--accent-soft);
+}
+
 /* ---------- main layout: table ---------- */
 .mainLayout{
   flex:1 1 auto;
+  min-width:0;
   display:flex;
   overflow:hidden;
   min-height:0;
@@ -76,6 +103,43 @@ table.track thead th.fixedCol{
 }
 table.track thead th.fixedCol.star{
   padding:0;
+  text-align:center;
+}
+/* The "New chat"/"Start chat (N)" button - icon-only, since the column
+   itself is only as wide as the checkboxes below it (see table.js); the
+   count shows as a small badge instead of text. */
+.newChatHeaderBtn{
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:28px;
+  height:28px;
+  border:none;
+  background:transparent;
+  border-radius:8px;
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.newChatHeaderBtn:hover{
+  background:var(--surface);
+  color:var(--accent);
+}
+.newChatBadge{
+  position:absolute;
+  top:-3px;
+  inset-inline-end:-3px;
+  min-width:14px;
+  height:14px;
+  padding:0 3px;
+  border-radius:7px;
+  background:var(--accent);
+  color:var(--accent-ink);
+  font-size:10px;
+  font-weight:700;
+  line-height:14px;
+  text-align:center;
+  box-sizing:border-box;
 }
 /* The dedicated sort button every header gets (see buildSortBtn in
    table.js) - small and muted until either hovered or actively sorting. */
@@ -134,6 +198,7 @@ table.track tbody td.fixedCol{
 table.track tbody td.fixedCol.star{
   inset-inline-start:0;
   padding:0;
+  text-align:center;
 }
 table.track tbody td.fixedCol.company{
   inset-inline-start:36px;
@@ -182,18 +247,21 @@ table.track tbody tr:hover td{
 }
 /* ---------- the star toggle ---------- */
 .starBtn{
-  width:100%;
-  height:100%;
-  min-height:44px;
-  display:flex;
+  width:30px;
+  height:30px;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
+  border-radius:8px;
   background:transparent;
   border:none;
   color:var(--text-dim);
   cursor:pointer;
+  vertical-align:middle;
+  margin-inline-end:2px;
 }
 .starBtn:hover{
+  background:var(--surface-2);
   color:var(--accent);
 }
 .starBtn.starred{
@@ -206,6 +274,27 @@ table.track tbody tr:hover td{
   flex-wrap:wrap;
   align-items:center;
   margin-bottom:10px;
+}
+/* Settings - first in the tabs row, since there's no header bar anymore
+   (see index.html). Solid border (vs. .groupTabAdd's dashed one below)
+   sets it apart as a different kind of action from the tabs themselves. */
+.settingsTabBtn{
+  flex:0 0 auto;
+  width:30px;
+  height:30px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.settingsTabBtn:hover{
+  color:var(--accent);
+  border-color:var(--accent);
+  background:var(--surface-2);
 }
 .groupTab{
   border:1px solid var(--border);
@@ -357,6 +446,13 @@ table.track tbody td.colActions{
 }
 .rowHideBtn{
   margin-inline-end:2px;
+}
+.rowChatSelect{
+  width:16px;
+  height:16px;
+  vertical-align:middle;
+  cursor:pointer;
+  accent-color:var(--accent);
 }
 .rowMenuBtn:hover{
   background:var(--surface-2);

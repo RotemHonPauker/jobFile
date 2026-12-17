@@ -12,6 +12,7 @@ const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl'
 const LS_PANEL_SIDE = 'jobfile.panelSide'; // 'left' | 'right'
 const LS_FIXED_WIDTHS = 'jobfile.fixedColWidths';
 const LS_SORT = 'jobfile.sort';
+const LS_PANEL_WIDTH = 'jobfile.panelWidth';
 
 // How many columns a single tab/group may hold, enforced in the UI.
 export const MAX_COLUMNS_PER_GROUP = 7;
@@ -243,6 +244,30 @@ export function getPanelSide() {
 export function setPanelSide(side) {
   try {
     localStorage.setItem(LS_PANEL_SIDE, side === 'left' ? 'left' : 'right');
+  } catch {
+    /* ignore */
+  }
+}
+
+// The chat panel column's width, dragged via the splitter between it and
+// the table (see initPanelResize in app.js) - independent of panel side.
+export const DEFAULT_PANEL_WIDTH = 340;
+export const MIN_PANEL_WIDTH = 280;
+export const MAX_PANEL_WIDTH = 720;
+
+export function getPanelWidth() {
+  try {
+    const raw = parseInt(localStorage.getItem(LS_PANEL_WIDTH), 10);
+    if (!raw || Number.isNaN(raw)) return DEFAULT_PANEL_WIDTH;
+    return Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, raw));
+  } catch {
+    return DEFAULT_PANEL_WIDTH;
+  }
+}
+
+export function savePanelWidth(widthPx) {
+  try {
+    localStorage.setItem(LS_PANEL_WIDTH, String(Math.round(widthPx)));
   } catch {
     /* ignore */
   }

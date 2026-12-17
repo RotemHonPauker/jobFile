@@ -1,6 +1,7 @@
-// The main table: one row per job opportunity. "Star", "Company", "Role" and
-// "Link" are fixed, always-present fields (sticky, first four columns, shown
-// no matter which tab is open); everything else is a user-defined column,
+// The main table: one row per job opportunity. The leftmost column (a
+// chat-select checkbox), "Company", "Role" and "Link" are fixed,
+// always-present fields (sticky, first four columns, shown no matter which
+// tab is open); everything else is a user-defined column,
 // grouped into tabs ("groups", each with its own color) so a wide table
 // stays manageable. Columns and rows are manually resizable - column widths
 // live on the column/group objects, row height on the row itself - and
@@ -18,7 +19,7 @@ let activeEditCell = null; // {rowId, colKey}
 const MIN_COL_WIDTH = 60;
 const MIN_ROW_HEIGHT = 30;
 const STAR_COL_WIDTH = 36;
-const ACTIONS_COL_WIDTH = 76; // wide enough for both the hide and delete buttons
+const ACTIONS_COL_WIDTH = 108; // wide enough for the star, hide and delete buttons
 // Used for the per-row hide/show button (see buildRowTr) to reflect
 // whether that row is currently hidden.
 const EYE_ICON_SVG =
@@ -381,11 +382,28 @@ function buildColgroup(specs) {
   return cg;
 }
 
-/* ---------------- the star toggle ---------------- */
-
-function buildStarCell(row, handlers, isDraft) {
+/* ---------------- leftmost fixed column: chat-select checkbox ---------------- */
+// Kept as its own dedicated sticky column (same spot the star button used
+// to occupy - see buildColSpecs/STAR_COL_WIDTH) since it's the thing
+// checked most often, row by row, right before starting a chat. The star
+// toggle itself now lives in the actions cell instead (see buildActionsCell
+// below).
+function buildChatSelectCell(row, handlers, isDraft) {
   const td = h('td', { class: 'fixedCol star' });
-  if (isDraft) return td; // nothing to star until the row is real
+  if (isDraft) return td; // nothing to select for a chat until the row is real
+  const cb = h('input', {
+    type: 'checkbox',
+    class: 'rowChatSelect',
+    title: 'Select for chat',
+    'aria-label': 'Select for chat',
+  });
+  cb.checked = handlers.isChatSelected(row.id);
+  cb.addEventListener('change', () => handlers.onToggleChatSelect(row.id));
+  td.appendChild(cb);
+  return td;
+}
+
+function buildStarButton(row, handlers) {
   const btn = h('button', {
     class: 'starBtn' + (row.starred ? ' starred' : ''),
     type: 'button',
@@ -402,8 +420,7 @@ function buildStarCell(row, handlers, isDraft) {
     e.stopPropagation();
     handlers.onToggleStar(row.id);
   });
-  td.appendChild(btn);
-  return td;
+  return btn;
 }
 
 /* ---------------- a single text cell ---------------- */
@@ -431,16 +448,23 @@ function buildTextCell(rowId, colKey, val, clampLines, handlers) {
 
 /* ---------------- main render ---------------- */
 
-export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedWidths, sort, handlers) {
+export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedWidths, sort, newChatSelectedCount, handlers) {
   wrapEl.innerHTML = '';
 
   const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
   const visibleColumns = columns.filter((c) => c.group === (activeGroup && activeGroup.id));
 
-  // Tabs - one per group, tinted with that group's own color. Company/Role/
+  // Tabs - one per group, tinted with that group's own color, with the
+  // settings button first (there's no header bar anymore, so this is its
+  // home) and the "+" to open a brand-new, empty tab last. Company/Role/
   // Link/Star stay visible no matter which tab is active; only the dynamic
-  // columns switch. The "+" opens a brand-new, empty tab.
+  // columns switch.
   const tabs = h('div', { class: 'groupTabs' });
+  const settingsBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'settingsBtn', title: 'Settings', 'aria-label': 'Settings' });
+  settingsBtn.innerHTML =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.863 1.002 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
+  settingsBtn.addEventListener('click', () => handlers.onOpenSettings());
+  tabs.appendChild(settingsBtn);
   groups.forEach((g) => tabs.appendChild(buildGroupTab(g, g.id === activeGroupId, groups, handlers)));
   const addTabBtn = h('button', { class: 'groupTabAdd', type: 'button', title: 'Add tab' }, ['+']);
   addTabBtn.addEventListener('click', () => handlers.onAddGroup());
@@ -490,7 +514,23 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   const thead = h('thead');
   const trh = h('tr');
 
-  trh.appendChild(h('th', { class: 'fixedCol star' }));
+  // The checkbox column's header: starting a chat (icon-only - the column
+  // is only as wide as the checkboxes below it) rather than a blank cell.
+  // There's no header bar anymore (see index.html), so this is its home.
+  const newChatTh = h('th', { class: 'fixedCol star' });
+  const newChatBtn = h('button', { class: 'newChatHeaderBtn', type: 'button', id: 'newChatBtn' });
+  newChatBtn.title =
+    newChatSelectedCount > 0
+      ? 'Start a chat linked to the ' + newChatSelectedCount + ' selected opportunit' + (newChatSelectedCount === 1 ? 'y' : 'ies')
+      : 'Check opportunities in the table, then click to start a chat linked to them';
+  newChatBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
+  if (newChatSelectedCount > 0) {
+    newChatBtn.appendChild(h('span', { class: 'newChatBadge' }, [String(newChatSelectedCount)]));
+  }
+  newChatBtn.addEventListener('click', () => handlers.onNewChat());
+  newChatTh.appendChild(newChatBtn);
+  trh.appendChild(newChatTh);
 
   const companyTh = h('th', { class: 'fixedCol company' });
   companyTh.appendChild(buildFixedHeaderLabel('Company', '__company__', sort, handlers));
@@ -576,9 +616,9 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
 
   const rowCells = []; // every <td> in this row, for the row-resize pass below
 
-  const starTd = buildStarCell(row, handlers, isDraft);
-  tr.appendChild(starTd);
-  rowCells.push(starTd);
+  const chatSelectTd = buildChatSelectCell(row, handlers, isDraft);
+  tr.appendChild(chatSelectTd);
+  rowCells.push(chatSelectTd);
 
   const companyTd = h('td', { class: 'fixedCol company' });
   companyTd.appendChild(buildTextCell(row.id, '__company__', row.company || '', clampLines, handlers));
@@ -635,6 +675,8 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
 
   const actTd = h('td', { class: 'colActions' });
   if (!isDraft) {
+    actTd.appendChild(buildStarButton(row, handlers));
+
     const hideBtn = h('button', {
       class: 'rowHideBtn' + (row.hidden ? ' active' : ''),
       title: row.hidden ? 'Show opportunity' : 'Hide opportunity',

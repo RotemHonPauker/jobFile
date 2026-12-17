@@ -24,6 +24,10 @@ import {
   setDirection,
   getPanelSide,
   setPanelSide,
+  getPanelWidth,
+  savePanelWidth,
+  MIN_PANEL_WIDTH,
+  MAX_PANEL_WIDTH,
   getFixedColWidths,
   saveFixedColWidths,
   GROUP_COLOR_PALETTE,
@@ -47,7 +51,6 @@ import {
 import { renderPanelsLayer, updatePendingBubble, showPanelToast } from './chatPanel.js';
 import { openReviewModal, initReviewModal } from './reviewModal.js';
 import {
-  initNewChatModal,
   openEditLinksModal,
   initEditLinksModal,
   askConfirm,
@@ -56,7 +59,9 @@ import {
   openApiKeyModal,
 } from './modals.js';
 
-const MAX_OPEN_PANELS = 2;
+// Only one chat open at a time: opening a new one replaces whatever was
+// open (see openPanel below), rather than stacking several side by side.
+const MAX_OPEN_PANELS = 1;
 
 const state = {
   rows: [],
@@ -64,16 +69,21 @@ const state = {
   columns: DEFAULT_COLUMNS.slice(),
   groups: DEFAULT_GROUPS.slice(), // tabs the columns are organized into
   activeGroup: DEFAULT_GROUPS[0].id,
-  openChatIds: [], // most-recently-opened last, capped at MAX_OPEN_PANELS
+  openChatIds: [], // at most 1 entry (MAX_OPEN_PANELS) - kept as an array for renderPanelsLayer's sake
   apiKey: '',
   direction: 'ltr',
   panelSide: 'right',
+  panelWidth: 340, // width of the chat-panel column; dragged via #panelResizeHandle
   fixedColWidths: { star: 36, company: 150, role: 160, link: 170 },
   // One sort for the whole table (see sortedRows below), independent of the
   // active tab - { key: null, dir: 'asc' } means "unsorted" (insertion
   // order). key is a dynamic column's key, or '__company__'/'__role__'/
   // '__link__' for a fixed field.
   sort: { key: null, dir: 'asc' },
+  // Opportunities checked in the table, waiting for "New chat" to be
+  // clicked - in-memory only (see pendingStreams below), reset on reload
+  // and cleared again the moment a chat is actually started.
+  selectedChatRowIds: new Set(),
 };
 const pendingStreams = {}; // chatId -> true while a send is in flight
 
@@ -154,13 +164,6 @@ function sortedRows() {
     .map((x) => x.row);
 }
 
-/* ---------------- header / count ---------------- */
-function renderHeader() {
-  const n = state.rows.length;
-  document.getElementById('rowCount').textContent =
-    n === 0 ? 'No opportunities yet' : n === 1 ? '1 opportunity tracked' : n + ' opportunities tracked';
-}
-
 /* ---------------- rendering ---------------- */
 function renderTableOnly() {
   renderTable(
@@ -171,11 +174,16 @@ function renderTableOnly() {
     state.activeGroup,
     state.fixedColWidths,
     state.sort,
+    state.selectedChatRowIds.size,
     tableHandlers
   );
 }
 
 function renderPanelsOnly() {
+  const splitLayout = document.getElementById('splitLayout');
+  splitLayout.classList.toggle('side-left', state.panelSide === 'left');
+  splitLayout.classList.toggle('side-right', state.panelSide !== 'left');
+
   renderPanelsLayer(
     document.getElementById('panelsLayer'),
     state.panelSide,
@@ -184,10 +192,65 @@ function renderPanelsOnly() {
     rowsById(),
     panelHandlers
   );
+
+  applyPanelWidth();
+}
+
+// Width of the chat-panel column - always reserved at the dragged width,
+// whether or not a chat is currently open in it (see renderPanelsLayer's
+// empty state), so the table's own width never shifts just from opening or
+// closing a chat. Called after every panel render; dragging itself (see
+// initPanelResize) updates the same element live, then persists the final
+// width once the drag ends.
+function applyPanelWidth() {
+  document.getElementById('panelsLayer').style.width = state.panelWidth + 'px';
+}
+
+// The minimum width left for the table while dragging the panel wider -
+// purely so the table never gets squeezed down to nothing.
+const MIN_TABLE_WIDTH = 320;
+
+function initPanelResize() {
+  const handle = document.getElementById('panelResizeHandle');
+  const layer = document.getElementById('panelsLayer');
+  const splitLayout = document.getElementById('splitLayout');
+  let startX = 0;
+  let startWidth = 0;
+
+  function onMove(e) {
+    const delta = e.clientX - startX;
+    // Dragging the handle toward the table should always grow the panel,
+    // whichever side it's docked on - so the sign of the delta that counts
+    // as "growing" flips with panelSide.
+    const signedDelta = state.panelSide === 'left' ? delta : -delta;
+    const splitWidth = splitLayout.getBoundingClientRect().width;
+    const maxAllowed = Math.min(MAX_PANEL_WIDTH, splitWidth - MIN_TABLE_WIDTH);
+    const newWidth = Math.min(maxAllowed, Math.max(MIN_PANEL_WIDTH, startWidth + signedDelta));
+    layer.style.width = newWidth + 'px';
+  }
+
+  function onUp() {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    handle.classList.remove('dragging');
+    const finalWidth = parseInt(layer.style.width, 10);
+    if (finalWidth) {
+      state.panelWidth = finalWidth;
+      savePanelWidth(finalWidth);
+    }
+  }
+
+  handle.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    startX = e.clientX;
+    startWidth = layer.getBoundingClientRect().width;
+    handle.classList.add('dragging');
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  });
 }
 
 function renderAll() {
-  renderHeader();
   renderTableOnly();
   renderPanelsOnly();
 }
@@ -274,6 +337,57 @@ async function toggleRowHidden(rowId) {
   renderTableOnly();
 }
 
+// Not persisted anywhere - the checkbox itself already reflects the new
+// state the instant the browser toggles it, so this only needs to keep
+// state.selectedChatRowIds and the New chat button's label in sync. No
+// table re-render here, on purpose: a full re-render would be wasted work
+// for every single click, and would also undo the very checkbox toggle the
+// browser just did on the person's behalf.
+function toggleChatSelect(rowId) {
+  if (state.selectedChatRowIds.has(rowId)) state.selectedChatRowIds.delete(rowId);
+  else state.selectedChatRowIds.add(rowId);
+  updateNewChatBadge();
+}
+
+// Patches the header button that table.js builds, in place - its title and
+// count badge - without a full table re-render on every single checkbox
+// click. table.js itself sets the same state from scratch on every full
+// rebuild (see newChatSelectedCount in renderTable), so the two stay in
+// sync whichever one last touched the button.
+function updateNewChatBadge() {
+  const btn = document.getElementById('newChatBtn');
+  if (!btn) return;
+  const n = state.selectedChatRowIds.size;
+  btn.title =
+    n > 0
+      ? 'Start a chat linked to the ' + n + ' selected opportunit' + (n === 1 ? 'y' : 'ies')
+      : 'Check opportunities in the table, then click to start a chat linked to them';
+  let badge = btn.querySelector('.newChatBadge');
+  if (n > 0) {
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'newChatBadge';
+      btn.appendChild(badge);
+    }
+    badge.textContent = String(n);
+  } else if (badge) {
+    badge.remove();
+  }
+}
+
+// No modal: click with nothing checked starts a brand-new, unlinked chat
+// right away; click with opportunities checked (see .rowChatSelect in
+// table.js) starts one linked to exactly those, then clears the selection.
+// Wired as tableHandlers.onNewChat, since the button itself now lives
+// inside the table's own header row (see table.js) and is rebuilt on every
+// full render, rather than being a static element wired once at boot.
+function startNewChat() {
+  const rowIds = Array.from(state.selectedChatRowIds);
+  state.selectedChatRowIds.clear();
+  if (rowIds.length > 0) renderTableOnly(); // uncheck the boxes that were selected
+  createChat(null, rowIds);
+}
+
 async function resizeRow(rowId, heightPx) {
   // The draft row has no resize handle of its own (see buildRowTr in
   // table.js), so rowId here is always a real row's id.
@@ -319,6 +433,10 @@ const tableHandlers = {
   },
   onToggleStar: toggleStar,
   onToggleRowHidden: toggleRowHidden,
+  isChatSelected: (rowId) => state.selectedChatRowIds.has(rowId),
+  onToggleChatSelect: toggleChatSelect,
+  onNewChat: startNewChat,
+  onOpenSettings: openSettingsModal,
   onResizeColumn: resizeColumn,
   onResizeRow: resizeRow,
   onMoveColumnInGroup: moveColumnInGroup,
@@ -523,11 +641,15 @@ const groupHandlers = {
   },
 };
 
+// Called from tableHandlers.onOpenSettings - the settings button now lives
+// in the table's own tabs row (see table.js), rebuilt on every render,
+// rather than being a static element wired once at boot.
+function openSettingsModal() {
+  syncSettingsControls();
+  document.getElementById('settingsModal').classList.add('open');
+}
+
 function initSettingsModal() {
-  document.getElementById('settingsBtn').addEventListener('click', () => {
-    syncSettingsControls();
-    document.getElementById('settingsModal').classList.add('open');
-  });
   document.getElementById('settingsClose').addEventListener('click', () => {
     document.getElementById('settingsModal').classList.remove('open');
   });
@@ -745,10 +867,10 @@ function discardChat(id) {
 }
 
 /* ---------------- panels (open chats) ---------------- */
-// Up to MAX_OPEN_PANELS at once. Closing one (explicitly, or by making room
-// for a new chat when 2 are already open) discards it - unless it still has
-// content that was never applied to the table, in which case we confirm
-// first, same message either way.
+// Only one chat open at a time (MAX_OPEN_PANELS). Closing one (explicitly,
+// or by making room for a new chat replacing it) discards it - unless it
+// still has content that was never applied to the table, in which case we
+// confirm first, same message either way.
 async function closeChatById(id, { confirmIfUnsaved }) {
   const chat = state.chats.find((c) => c.id === id);
   const unsaved = chat && (chat.messages || []).length > (chat._savedMessageCount || 0);
@@ -775,8 +897,8 @@ async function openPanel(id) {
     return;
   }
   if (state.openChatIds.length >= MAX_OPEN_PANELS) {
-    const oldestId = state.openChatIds[0];
-    const madeRoom = await closeChatById(oldestId, { confirmIfUnsaved: true });
+    const previousId = state.openChatIds[0];
+    const madeRoom = await closeChatById(previousId, { confirmIfUnsaved: true });
     if (!madeRoom) {
       // Keeping the existing open chat - cancel opening this new one instead
       // of silently discarding either.
@@ -1005,7 +1127,7 @@ async function boot() {
   initReviewModal();
   initSettingsModal();
   initDataSettings();
-  initNewChatModal(() => state.rows, createChat);
+  initPanelResize();
   initEditLinksModal((chatId, rowIds) => {
     const chat = state.chats.find((c) => c.id === chatId);
     if (!chat) return;
@@ -1027,6 +1149,7 @@ async function boot() {
   state.apiKey = getApiKey();
   state.direction = getDirection();
   state.panelSide = getPanelSide();
+  state.panelWidth = getPanelWidth();
   state.fixedColWidths = getFixedColWidths();
   state.sort = getSort();
   document.documentElement.setAttribute('dir', state.direction);

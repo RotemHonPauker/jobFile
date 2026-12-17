@@ -86,28 +86,6 @@ a{
   background:var(--border);
   border-radius:8px;
 }
-/* ---------- topbar ---------- */
-.topbar{
-  display:flex;
-  align-items:center;
-  gap:12px;
-  padding:14px 20px;
-  border-bottom:1px solid var(--border);
-  background:var(--surface);
-  flex:0 0 auto;
-}
-.topbar h1{
-  font-family:var(--font-display);
-  font-size:19px;
-  font-weight:700;
-  margin:0;
-  flex:1;
-}
-.topbar .sub{
-  font-size:12.5px;
-  color:var(--text-dim);
-  margin-top:2px;
-}
 .btn{
   border:1px solid var(--border);
   background:var(--surface);
@@ -181,8 +159,16 @@ a{
 .screenGate{
   display:none;
 }
+/* A flex column, not just block: the topbar keeps its own height and
+   .splitLayout (table + chat panels) stretches to fill everything under
+   it - without this, .splitLayout's own flex:1 has no flex parent to grow
+   against, and the whole app shrinks to fit its content instead of filling
+   the viewport. */
 #appRoot{
-  display:block;
+  display:flex;
+  flex-direction:column;
+  flex:1 1 auto;
+  min-height:0;
 }
 @media (max-width: 1023px){
   .screenGate{

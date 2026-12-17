@@ -1,14 +1,19 @@
-// The floating chat panels - up to 2 stacked, docked to whichever side the
-// user picked in Settings. Rendering only - app.js owns the data and wires
-// the handlers. Chats themselves are never persisted (see js/app.js): this
-// is just the live, in-memory view of whatever is open right now.
+// The chat panel - a single chat at a time (see MAX_OPEN_PANELS in app.js),
+// filling the full-height column beside the table on whichever side the
+// user picked in Settings (the side itself, and the column's width, are
+// applied to #splitLayout/#panelsLayer in app.js, not here). Rendering
+// only - app.js owns the data and wires the handlers. Chats themselves are
+// never persisted (see js/app.js): this is just the live, in-memory view
+// of whatever is open right now.
 
 import { h, initials, colorFor, rowLabel } from './utils.js';
 
 export function renderPanelsLayer(layerEl, side, openChatIds, chats, rowsById, handlers) {
-  layerEl.classList.remove('side-left', 'side-right');
-  layerEl.classList.add(side === 'left' ? 'side-left' : 'side-right');
   layerEl.innerHTML = '';
+  if (openChatIds.length === 0) {
+    layerEl.appendChild(buildEmptyState());
+    return;
+  }
   openChatIds.forEach((chatId) => {
     const chat = chats.find((c) => c.id === chatId);
     if (!chat) return;
@@ -16,6 +21,17 @@ export function renderPanelsLayer(layerEl, side, openChatIds, chats, rowsById, h
     layerEl.appendChild(panel);
     renderPanelMessages(chat);
   });
+}
+
+// Shown instead of any chat panels when none are open - the column stays
+// reserved at its full width either way (see applyPanelWidth in app.js), so
+// this is what fills it rather than leaving it blank.
+function buildEmptyState() {
+  const wrap = h('div', { class: 'panelEmptyState' });
+  wrap.appendChild(h('div', { class: 'panelEmptyStateText' }, [
+    'Select rows in the table, then click “New chat” to start a conversation here.',
+  ]));
+  return wrap;
 }
 
 function buildPanelSkeleton(chat, rowsById, handlers) {
