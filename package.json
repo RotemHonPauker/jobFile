@@ -1,0 +1,13 @@
+{
+  "name": "job-file",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Personal job-search tracker with per-opportunity Gemini research chat",
+  "scripts": {
+    "dev": "serve .",
+    "start": "serve ."
+  },
+  "devDependencies": {
+    "serve": "^14.2.3"
+  }
+}

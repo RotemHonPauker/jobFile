@@ -1,0 +1,663 @@
+/* The opportunities table: layout, sticky columns, tabs (with per-tab
+   color), manual column/row resizing, the star toggle, the inline cell
+   editor, and the "add a row" empty state. */
+/* ---------- main layout: table ---------- */
+.mainLayout{
+  flex:1 1 auto;
+  display:flex;
+  overflow:hidden;
+  min-height:0;
+}
+.tableWrap{
+  flex:1 1 auto;
+  overflow:auto;
+  padding:18px 20px;
+}
+/* Fully-qualified selectors (matching table.track tbody tr:hover td / table.track
+   tbody td's own paths, plus .emptyHintRow) so these naturally outrank the
+   general row-hover and row-border rules below by specificity alone - no
+   !important needed. */
+table.track tbody tr.emptyHintRow:hover td{
+  background:transparent;
+}
+table.track tbody tr.emptyHintRow td{
+  border-bottom:none;
+  padding:10px 14px 4px;
+}
+.emptyHint{
+  color:var(--text-dim);
+  font-size:13px;
+  font-style:italic;
+}
+table.track tbody tr.draftRow td{
+  background:var(--surface);
+}
+table.track tbody tr.draftRow:hover td{
+  background:var(--surface-2);
+}
+table.track{
+  /* table-layout:fixed makes every column's rendered width exactly match
+     its <col> width - but table.js also sets this element's own width
+     explicitly (the live sum of every <col>'s width), in px, not "auto" or
+     a percentage. Leaving the table's own width to be worked out by the
+     browser (whether from "auto" or a min-width floor like this one used
+     to be) still lets it stretch every already-sized column proportionally
+     to fill the extra space, which is exactly what made dragging one
+     column change every column's width. With an explicit matching width,
+     there's no extra space to distribute, so resizing one column never
+     touches another. */
+  table-layout:fixed;
+  border-collapse:separate;
+  border-spacing:0;
+  background:var(--surface);
+  border-radius:var(--radius);
+  overflow:hidden;
+  box-shadow:var(--shadow);
+}
+table.track thead th{
+  text-align:start;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--text-dim);
+  padding:12px 14px;
+  border-bottom:1px solid var(--border);
+  background:var(--surface-2);
+  white-space:nowrap;
+  overflow:hidden;
+  position:sticky;
+  top:0;
+  z-index:2;
+}
+table.track thead th.fixedCol{
+  position:sticky;
+  inset-inline-start:0;
+  z-index:3;
+  border-inline-end:1px solid var(--border);
+}
+table.track thead th.fixedCol.star{
+  padding:0;
+}
+/* The dedicated sort button every header gets (see buildSortBtn in
+   table.js) - small and muted until either hovered or actively sorting. */
+.colSortBtn{
+  flex:0 0 auto;
+  width:18px;
+  height:18px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:5px;
+  color:var(--text-dim);
+  font-size:12px;
+  line-height:1;
+  cursor:pointer;
+  opacity:.55;
+}
+.colSortBtn:hover{
+  opacity:1;
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+  color:var(--accent);
+}
+.colSortBtn.active{
+  opacity:1;
+  color:var(--accent);
+}
+table.track thead th.fixedCol.company{
+  inset-inline-start:36px;
+}
+/* .role and .link headers get inset-inline-start set inline by table.js,
+   since those two columns are user-resizable and so is everything before
+   them - a fixed CSS offset would drift out of sync the moment you drag. */
+table.track tbody td{
+  padding:0;
+  border-bottom:1px solid var(--border);
+  font-size:14px;
+  vertical-align:middle;
+  overflow:hidden;
+  /* A positioning context for the column/row resize handles every cell now
+     carries (not just the header cell and the actions cell) - .fixedCol's
+     own position:sticky below wins over this for company/role/link/star,
+     since it's more specific, so this only actually matters for the rest. */
+  position:relative;
+}
+table.track tbody tr:last-child td{
+  border-bottom:none;
+}
+table.track tbody td.fixedCol{
+  position:sticky;
+  z-index:1;
+  background:var(--surface);
+  border-inline-end:1px solid var(--border);
+}
+table.track tbody td.fixedCol.star{
+  inset-inline-start:0;
+  padding:0;
+}
+table.track tbody td.fixedCol.company{
+  inset-inline-start:36px;
+  font-weight:600;
+}
+table.track tbody td.fixedCol.role{
+  font-weight:500;
+}
+table.track tbody td.fixedCol.link{
+  font-weight:400;
+}
+/* The icon-beside-text layout lives on this inner wrapper, not the td
+   itself - .cell needs to stay a plain -webkit-box for its own line-clamp
+   truncation to work, which a flex td would silently break (see table.js). */
+.linkCellRow{
+  display:flex;
+  align-items:center;
+  /* The resize handles are still the td's own children, absolutely
+     positioned against it - this wrapper only needs to fill the available
+     space for the icon-beside-text row inside that same box. */
+  width:100%;
+  height:100%;
+}
+.linkCellRow .cell{
+  flex:1 1 auto;
+  min-width:0;
+}
+.cellLinkOpen{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:26px;
+  height:26px;
+  margin-inline-end:4px;
+  color:var(--text-dim);
+  border-radius:6px;
+  cursor:pointer;
+}
+.cellLinkOpen:hover{
+  background:var(--surface-2);
+  color:var(--accent);
+}
+table.track tbody tr:hover td{
+  background:var(--surface-2);
+}
+/* ---------- the star toggle ---------- */
+.starBtn{
+  width:100%;
+  height:100%;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:transparent;
+  border:none;
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.starBtn:hover{
+  color:var(--accent);
+}
+.starBtn.starred{
+  color:#d9a441;
+}
+/* ---------- tabs (groups), each tinted with its own color ---------- */
+.groupTabs{
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+  align-items:center;
+  margin-bottom:10px;
+}
+.groupTab{
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:color-mix(in srgb, var(--group-color, var(--border)) 14%, var(--surface));
+}
+.groupTab.active{
+  border-color:var(--group-color, var(--border));
+  box-shadow:inset 0 0 0 1px var(--group-color, transparent);
+  background:color-mix(in srgb, var(--group-color, var(--border)) 32%, var(--surface));
+}
+.groupTabRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding-inline-end:4px;
+}
+.groupTabLabel{
+  display:block;
+  padding:7px 0 7px 14px;
+  font-size:13px;
+  font-weight:500;
+  background:transparent;
+  border:none;
+  color:var(--text);
+  cursor:pointer;
+  max-width:140px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+.groupTabMenuBtn{
+  flex:0 0 auto;
+  width:20px;
+  height:20px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:5px;
+  color:var(--text-dim);
+  opacity:.6;
+  cursor:pointer;
+}
+.groupTabMenuBtn:hover{
+  opacity:1;
+  color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.groupTab:hover .groupTabLabel{
+  color:var(--accent);
+}
+.groupTabInput{
+  box-sizing:border-box;
+  width:140px;
+  margin:4px 6px;
+  padding:4px 6px;
+  border:1px solid var(--accent);
+  border-radius:6px;
+  background:var(--bg);
+  color:var(--text);
+  font-size:13px;
+  font-weight:500;
+}
+.groupTabAdd{
+  width:30px;
+  height:30px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:1px dashed var(--border);
+  border-radius:9px;
+  background:transparent;
+  color:var(--text-dim);
+  font-size:16px;
+  line-height:1;
+  cursor:pointer;
+}
+.groupTabAdd:hover{
+  color:var(--accent);
+  border-color:var(--accent);
+}
+/* ---------- cell text: clamps to the row's height instead of growing it ---------- */
+/* .cell is the click target and carries the visual padding; .cellText
+   inside it is the actual line-clamped text, with NO padding of its own.
+   Chrome doesn't correctly clip a -webkit-line-clamp element's last line
+   once that element has its own padding - the truncated line still paints
+   past the box instead of being cut off, visually bleeding into whatever
+   is below it (the next row, in a table). Splitting padding and clamp
+   across two elements avoids that bug entirely. */
+.cell{
+  display:block;
+  width:100%;
+  min-height:44px;
+  box-sizing:border-box;
+  padding:11px 14px;
+  color:var(--text);
+  cursor:pointer;
+  text-align:start;
+}
+.cellText{
+  display:-webkit-box;
+  width:100%;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+  line-height:20px;
+  white-space:pre-wrap;
+  word-break:break-word;
+}
+.cell.empty{
+  color:var(--text-dim);
+}
+.cell:hover{
+  background:var(--accent-soft);
+}
+.cell.flash{
+  animation:flashCell 1.4s ease;
+}
+@keyframes flashCell{
+  0%{
+    background:var(--accent-soft);
+  }
+  100%{
+    background:transparent;
+  }
+}
+/* table.track tbody td.colActions (not just .colActions) to outrank the
+   general table.track tbody td padding rule above without !important. */
+table.track tbody td.colActions{
+  width:1%;
+  white-space:nowrap;
+  text-align:end;
+  padding:0 6px;
+  position:relative;
+}
+.rowMenuBtn,
+.rowHideBtn{
+  background:transparent;
+  border:none;
+  color:var(--text-dim);
+  width:30px;
+  height:30px;
+  border-radius:8px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  vertical-align:middle;
+}
+.rowHideBtn{
+  margin-inline-end:2px;
+}
+.rowMenuBtn:hover{
+  background:var(--surface-2);
+  color:var(--danger);
+}
+.rowHideBtn:hover{
+  background:var(--surface-2);
+  color:var(--accent);
+}
+.rowHideBtn.active{
+  color:var(--accent);
+}
+/* A hidden opportunity isn't gone - it's just pushed after every visible
+   row (see sortedRows in app.js) and faded, as a visual cue it's tucked
+   away rather than deleted. */
+table.track tbody tr.rowHidden td{
+  opacity:.4;
+}
+/* ---------- inline cell editor ---------- */
+.cellEditor{
+  position:fixed;
+  z-index:50;
+  background:var(--surface);
+  border:1px solid var(--accent);
+  border-radius:10px;
+  box-shadow:var(--shadow);
+  padding:4px;
+  display:none;
+}
+.cellEditor textarea{
+  display:block;
+  width:260px;
+  min-width:160px;
+  max-width:min(420px,80vw);
+  min-height:70px;
+  resize:both;
+  border:none;
+  outline:none;
+  background:transparent;
+  color:var(--text);
+  font-size:14px;
+  line-height:1.4;
+  padding:8px;
+}
+/* ---------- column header menu (opens the same way the cell editor does) ---------- */
+.colMenu{
+  min-width:170px;
+  padding:4px;
+}
+/* How this column sorts - text/date/number - as its own small row above the
+   4 action icons, with a divider so the two don't read as one group. */
+.colMenuTypeRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding-bottom:4px;
+  margin-bottom:4px;
+  border-bottom:1px solid var(--border);
+}
+.colMenuTypeBtn{
+  flex:1 1 0;
+  height:30px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:6px;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.colMenuTypeBtn:hover{
+  background:var(--surface-2);
+}
+.colMenuTypeBtn.active{
+  background:color-mix(in srgb, var(--accent) 16%, transparent);
+  color:var(--accent);
+}
+/* The main actions: icon buttons in a row, not a text list - "Move to
+   another tab" still opens a text list of tab names below (.colMenuList),
+   since icons alone couldn't name them. flex:1 (not 0 0 auto) so they share
+   the row's full width evenly instead of bunching to one side. */
+.colMenuMainRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+}
+.colMenuIconBtn{
+  flex:1 1 0;
+  height:34px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:7px;
+  color:var(--text);
+  cursor:pointer;
+}
+.colMenuIconBtn:hover{
+  background:var(--surface-2);
+}
+.colMenuIconBtn:disabled{
+  color:var(--text-dim);
+  cursor:default;
+  background:transparent;
+  opacity:.4;
+}
+.colMenuIconBtn.colMenuDelete{
+  color:var(--danger);
+}
+.colMenuIconBtn.colMenuDelete:hover{
+  background:color-mix(in srgb, var(--danger) 14%, transparent);
+}
+/* The "move to another tab" list of tab names, shown in place of the icon
+   row once that icon is clicked. */
+.colMenuList{
+  display:flex;
+  flex-direction:column;
+}
+.colMenuItem{
+  background:transparent;
+  border:none;
+  text-align:start;
+  padding:8px 10px;
+  border-radius:6px;
+  font-size:13px;
+  color:var(--text);
+  cursor:pointer;
+}
+.colMenuItem:hover{
+  background:var(--surface-2);
+}
+/* ---------- editable column header labels (tinted per the active tab) ---------- */
+table.track thead th.colHeader{
+  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 16%, var(--surface-2));
+}
+/* A subtle lift over the header's own tint, not a new color - signals
+   "clickable" without touching the label's text. */
+table.track thead th.colHeader:hover{
+  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 24%, var(--surface-2));
+}
+/* Holds the rename button and the "..." menu button side by side - the
+   rename button still truncates with an ellipsis; the menu button keeps its
+   own fixed size. */
+.colHeaderRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  min-width:0;
+}
+.colHeaderLabel{
+  background:transparent;
+  border:none;
+  color:inherit;
+  font:inherit;
+  font-weight:inherit;
+  text-align:inherit;
+  padding:2px 0;
+  cursor:pointer;
+  flex:1 1 auto;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+/* Company/Role/Link's label is a plain span, not the rename button
+   .colHeaderLabel usually is - it has no click behavior of its own now, so
+   it shouldn't look clickable. */
+.colHeaderLabel.fixedHeaderLabel{
+  cursor:default;
+}
+.colMenuBtn{
+  flex:0 0 auto;
+  background:transparent;
+  border:none;
+  color:var(--text-dim);
+  width:20px;
+  height:20px;
+  border-radius:5px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+}
+.colMenuBtn:hover{
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+  color:var(--accent);
+}
+/* ---------- "+" add-column header (narrow - just the button, no label) ---------- */
+/* table.track thead th.colAddCell (not just .colAddCell) to outrank the
+   general table.track thead th padding rule above without !important. */
+table.track thead th.colAddCell{
+  padding:0;
+  text-align:center;
+}
+.colAddBtn{
+  width:100%;
+  height:100%;
+  min-height:30px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  color:var(--text-dim);
+  font-size:16px;
+  line-height:1;
+  cursor:pointer;
+}
+.colAddBtn:hover{
+  color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 10%, transparent);
+}
+/* Shared by the column-header rename input (buildColumnHeader's showInput in
+   table.js) - no "ghost" column concept left, just an editable title. */
+.colHeaderInput{
+  box-sizing:border-box;
+  width:100%;
+  /* Matches .colHeaderLabel's own rendered height exactly (that button has
+     padding:2px 0 and no border, 4px of vertical box beyond the text itself;
+     this border is 2px, so 1px top + 1px bottom of padding make up the same
+     4px) - so switching into or out of edit mode never changes the header
+     row's height. font:inherit for the same reason: a different font size
+     here would shift the height on its own. */
+  padding:1px 6px;
+  border:1px solid var(--accent);
+  border-radius:7px;
+  background:var(--bg);
+  color:var(--text);
+  font:inherit;
+}
+/* ---------- column resize handles ---------- */
+/* :not(.fixedCol) matters: a sticky fixed-column header (company/role/link)
+   is ALSO resizableCol, and position:sticky already gives it a valid
+   containing block for the resize handle below - this rule must not
+   clobber that (same CSS specificity + later in the file would otherwise
+   silently turn it back into position:relative and break its stickiness). */
+table.track thead th.resizableCol:not(.fixedCol){
+  position:relative;
+}
+.colResizeHandle{
+  /* inset-inline-end:0 (not a negative offset) - every header cell clips
+     overflow for its text ellipsis, so a handle poking outside the cell's
+     own box would be clipped away too, making it unreachable to the mouse. */
+  position:absolute;
+  top:0;
+  bottom:0;
+  inset-inline-end:0;
+  width:7px;
+  cursor:col-resize;
+  z-index:4;
+}
+/* :hover/:active cover the exact segment under the pointer; .colResizeHandleActive
+   is added by table.js to every handle sharing this column (not just that
+   one), so hovering or dragging any part of the column's edge lights up the
+   whole line, top to bottom. */
+.colResizeHandle:hover,
+.colResizeHandle:active,
+.colResizeHandle.colResizeHandleActive{
+  background:var(--accent);
+  opacity:.5;
+}
+/* Each cell paints its own border-bottom, so a vertical column-highlight
+   line crossing many rows would otherwise show a 1px gap of the ordinary
+   border color at every row it passes through. Recoloring just that one
+   cell's own border closes the seam without touching any other row. */
+table.track tbody td:has(.colResizeHandleActive){
+  border-bottom-color:var(--accent);
+}
+/* No CSS rule forces the cursor/selection during a drag - table.js covers
+   that by floating a full-screen overlay over everything while dragging
+   (see dragOverlay() there), so the overlay's own plain cursor property is
+   simply what's under the pointer. No specificity fight, no !important. */
+/* ---------- row resize handle (lives in the actions cell) ---------- */
+.rowResizeHandle{
+  /* Same reasoning as .colResizeHandle: stay inside the cell's own box
+     (bottom:0, not a negative offset) so the body's overflow:hidden
+     doesn't clip it away. */
+  position:absolute;
+  left:0;
+  right:0;
+  bottom:0;
+  height:7px;
+  cursor:row-resize;
+  z-index:4;
+}
+/* Same idea as .colResizeHandleActive, but for the whole row's edge. */
+.rowResizeHandle:hover,
+.rowResizeHandle:active,
+.rowResizeHandle.rowResizeHandleActive{
+  background:var(--accent);
+  opacity:.5;
+}
+/* Only the sticky (star/company/role/link) cells have a border between
+   columns, so a horizontal row-highlight line only needs patching there -
+   it would otherwise show a 1px gap of the ordinary border color at each
+   one it crosses. */
+table.track tbody td.fixedCol:has(.rowResizeHandleActive){
+  border-inline-end-color:var(--accent);
+}
+/* Same story as .colResizeHandle: the drag overlay in table.js handles the
+   cursor and text-selection suppression, not a CSS class on <body>. */

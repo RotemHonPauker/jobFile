@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Job File</title>
+<meta name="description" content="A personal job-search tracker: a fully customizable table of opportunities, and a per-opportunity (or multi-opportunity) research chat with Gemini, including live web search.">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#2f6f68">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/table.css">
+<link rel="stylesheet" href="css/chat.css">
+<link rel="stylesheet" href="css/modals.css">
+<link rel="stylesheet" href="css/review.css">
+</head>
+<body>
+
+<!-- ===================== HEADER ===================== -->
+<div class="topbar">
+  <div>
+    <h1>Job File</h1>
+    <div class="sub" id="rowCount">Loading…</div>
+  </div>
+  <button class="btn btn-icon" id="settingsBtn" title="Settings" aria-label="Settings">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.863 1.002 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+  </button>
+  <button class="btn" id="newChatBtn">
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+    New chat
+  </button>
+</div>
+
+<!-- ===================== MAIN LAYOUT: table ===================== -->
+<div class="mainLayout">
+  <div class="errText" id="tabMsg"></div>
+  <div class="tableWrap" id="tableWrap">
+    <div class="sub">Loading…</div>
+  </div>
+</div>
+
+<!-- ===================== INLINE CELL EDITOR (overlay) ===================== -->
+<!-- No Save/Cancel buttons: Enter saves, Shift+Enter is a newline, Escape
+     cancels, clicking outside saves - see initCellEditor in table.js. -->
+<div class="cellEditor" id="cellEditor">
+  <textarea id="cellEditorInput"></textarea>
+</div>
+
+<!-- ===================== COLUMN HEADER MENU (overlay) ===================== -->
+<div class="cellEditor colMenu" id="colMenu">
+  <!-- How this column's values should be compared when the table is sorted
+       - purely a sorting hint, it doesn't validate or reformat what's typed
+       into the cells themselves. -->
+  <div class="colMenuTypeRow" id="colMenuTypeRow">
+    <button class="colMenuTypeBtn" id="colMenuTypeText" type="button" title="Sort as text">Abc</button>
+    <button class="colMenuTypeBtn" id="colMenuTypeDate" type="button" title="Sort as date">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+    </button>
+    <button class="colMenuTypeBtn" id="colMenuTypeNumber" type="button" title="Sort as number">123</button>
+  </div>
+  <div class="colMenuMainRow" id="colMenuMain">
+    <button class="colMenuIconBtn" id="colMenuMoveLeft" type="button" title="Move left" aria-label="Move left">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <button class="colMenuIconBtn" id="colMenuMoveRight" type="button" title="Move right" aria-label="Move right">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
+    <button class="colMenuIconBtn" id="colMenuMoveGroup" type="button" title="Move to another tab" aria-label="Move to another tab">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="8" height="10" rx="2"></rect><rect x="14" y="7" width="8" height="10" rx="2"></rect><path d="M10 12h4m0 0-2.5-2.5M14 12l-2.5 2.5"></path></svg>
+    </button>
+    <button class="colMenuIconBtn colMenuDelete" id="colMenuDelete" type="button" title="Delete column" aria-label="Delete column">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"></path></svg>
+    </button>
+  </div>
+  <div class="colMenuList" id="colMenuGroupList" style="display:none;"></div>
+</div>
+
+<!-- ===================== TAB (GROUP) MENU (overlay) ===================== -->
+<!-- Same move-left/move-right/delete pattern as the column menu above, plus
+     a Rename entry - a real double-click on the label doesn't work because
+     selecting a tab re-renders the whole tab bar between the two clicks. -->
+<div class="cellEditor colMenu" id="tabMenu">
+  <div class="colMenuMainRow">
+    <button class="colMenuIconBtn" id="tabMenuRename" type="button" title="Rename tab" aria-label="Rename tab">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"></path><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+    </button>
+    <button class="colMenuIconBtn" id="tabMenuMoveLeft" type="button" title="Move left" aria-label="Move left">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"></path></svg>
+    </button>
+    <button class="colMenuIconBtn" id="tabMenuMoveRight" type="button" title="Move right" aria-label="Move right">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg>
+    </button>
+    <button class="colMenuIconBtn colMenuDelete" id="tabMenuDelete" type="button" title="Delete tab" aria-label="Delete tab">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"></path></svg>
+    </button>
+  </div>
+</div>
+
+<!-- ===================== CHAT PANELS (floating, docked left/right) ===================== -->
+<div class="panelsLayer" id="panelsLayer"></div>
+
+<!-- ===================== MODALS ===================== -->
+<div class="modalOverlay" id="newChatModal">
+  <div class="modalCard">
+    <h2>New chat</h2>
+    <div class="field">
+      <label for="newChatTitle">Title (optional)</label>
+      <input type="text" id="newChatTitle" placeholder="Defaults to the linked opportunity name(s)">
+    </div>
+    <div class="field">
+      <label>Link to opportunity (optional, pick any number)</label>
+      <div class="rowPicker" id="newChatRowPicker"></div>
+    </div>
+    <div class="modalActions">
+      <button class="btn" id="newChatCancel">Cancel</button>
+      <button class="btn btn-primary" id="newChatConfirm">Create chat</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="editLinksModal">
+  <div class="modalCard">
+    <h2>Linked opportunities</h2>
+    <p>Choose which rows this chat is about. You can link it to several, for example to compare offers.</p>
+    <div class="rowPicker" id="editLinksRowPicker"></div>
+    <div class="modalActions">
+      <button class="btn" id="editLinksCancel">Cancel</button>
+      <button class="btn btn-primary" id="editLinksConfirm">Save</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="settingsModal">
+  <div class="modalCard">
+    <h2>Settings</h2>
+
+    <div class="settingsSection">
+      <h3>Table &amp; text direction</h3>
+      <div class="seg">
+        <button id="dirLtrBtn">Left-to-right (English)</button>
+        <button id="dirRtlBtn">Right-to-left (עברית)</button>
+      </div>
+    </div>
+
+    <div class="settingsSection">
+      <h3>Chat panel side</h3>
+      <div class="seg">
+        <button id="panelLeftBtn">Left</button>
+        <button id="panelRightBtn">Right</button>
+      </div>
+    </div>
+
+    <div class="settingsSection">
+      <h3>Gemini API key</h3>
+      <button class="btn" id="changeApiKeyBtn">Change API key</button>
+    </div>
+
+    <div class="modalActions">
+      <button class="btn btn-primary" id="settingsClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="reviewUpdateModal">
+  <div class="modalCard reviewCard">
+    <h2>Review before updating the table</h2>
+    <p>Nothing is written to the table until you press Apply. Edit anything below first — nothing here is saved in this chat; the table is the only place it's kept.</p>
+    <div id="reviewBody"></div>
+    <div class="errText" id="reviewWarn"></div>
+    <div class="modalActions">
+      <button class="btn" id="reviewCancel">Cancel</button>
+      <button class="btn btn-primary" id="reviewApply">Apply</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="confirmModal">
+  <div class="modalCard" style="max-width:360px;">
+    <h2 id="confirmTitle">Confirm</h2>
+    <div class="confirmText" id="confirmText"></div>
+    <div class="confirmSub" id="confirmSub"></div>
+    <div class="modalActions">
+      <button class="btn" id="confirmCancel">Cancel</button>
+      <button class="btn btn-danger" id="confirmOk" style="background:var(--danger);color:#fff;border-color:var(--danger);">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="apiKeyModal">
+  <div class="modalCard" style="max-width:420px;">
+    <h2>Connect to Gemini</h2>
+    <p>
+      Job File talks to Gemini using your own API key. The key is stored only in this browser
+      (localStorage) and is never sent anywhere except to Google. Get a free key at
+      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
+    </p>
+    <div class="field">
+      <label for="apiKeyInput">Gemini API key</label>
+      <input type="password" id="apiKeyInput" placeholder="AIza...">
+    </div>
+    <div class="errText" id="apiKeyErr"></div>
+    <div class="modalActions">
+      <button class="btn" id="apiKeyCancel">Cancel</button>
+      <button class="btn btn-primary" id="apiKeySave">Save &amp; test</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
