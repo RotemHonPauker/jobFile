@@ -260,5 +260,19 @@
      exposes the global window.XLSX used by js/exportImport.js. -->
 <script src="js/vendor/xlsx.full.min.js"></script>
 <script type="module" src="js/app.js"></script>
+<script>
+  // sw.js only exists on disk until this registers it - without this call
+  // the browser never installs or runs it. Having a registered (even
+  // no-cache) service worker is also one of the conditions browsers check
+  // before treating the app as installable (see manifest.json).
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {
+        /* installability just won't be offered this time - the rest of
+           the app still works fine */
+      });
+    });
+  }
+</script>
 </body>
 </html>
