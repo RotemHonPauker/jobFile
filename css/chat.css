@@ -33,73 +33,62 @@
   width:100%;
   flex:1 1 0;
   min-height:0;
-  background:var(--surface);
-  border:1px solid var(--border);
-  border-radius:var(--radius);
-  box-shadow:var(--shadow);
   display:flex;
   flex-direction:column;
   overflow:hidden;
 }
-.chatPanel .chHead{
-  display:flex;
-  align-items:center;
-  gap:8px;
-  padding:10px 12px;
-  border-bottom:1px solid var(--border);
-  background:var(--surface-2);
+.chLinks{
   flex:0 0 auto;
-}
-.chatPanel .chHead .avatar{
-  width:26px;
-  height:26px;
-  border-radius:50%;
   display:flex;
-  align-items:center;
-  justify-content:center;
-  font-size:11px;
-  font-weight:700;
-  color:#fff;
-  flex:0 0 auto;
+  flex-wrap:wrap;
+  gap:6px;
 }
-.chatPanel .chHead .titleWrap{
-  flex:1;
+.linkChip{
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+  max-width:100%;
+  padding-block:3px;
+  padding-inline:10px 4px;
+  border-radius:999px;
+  background:var(--accent-soft);
+  color:var(--accent);
+  font-size:12.5px;
+  font-weight:500;
+}
+.linkChipLabel{
   min-width:0;
-}
-.chatPanel .chHead .name{
-  font-weight:600;
-  font-size:13.5px;
+  max-width:200px;
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-.chatPanel .chHead .linksLine{
-  font-size:11px;
-  color:var(--text-dim);
-  overflow:hidden;
-  text-overflow:ellipsis;
-  white-space:nowrap;
-}
-.chatPanel .chHead button{
-  background:transparent;
-  border:none;
-  color:var(--text-dim);
-  width:26px;
-  height:26px;
-  border-radius:7px;
-  display:flex;
+.linkChipRemove{
+  flex:0 0 auto;
+  width:18px;
+  height:18px;
+  padding:0;
+  display:inline-flex;
   align-items:center;
   justify-content:center;
-  flex:0 0 auto;
+  border:none;
+  border-radius:50%;
+  background:transparent;
+  color:inherit;
+  cursor:pointer;
 }
-.chatPanel .chHead button:hover{
-  background:var(--border);
-  color:var(--text);
+.linkChipRemove:hover{
+  background:var(--accent);
+  color:var(--accent-ink);
+}
+.linkChipsHint{
+  font-size:12.5px;
+  color:var(--text-dim);
 }
 .chatPanel .chBody{
   flex:1;
   overflow-y:auto;
-  padding:12px;
+  padding:12px 0;
   display:flex;
   flex-direction:column;
   gap:10px;
@@ -141,14 +130,17 @@
 .chatEmpty{
   color:var(--text-dim);
   font-size:13px;
+  line-height:1.5;
   text-align:center;
   margin:auto;
   padding:0 10px;
+  display:flex;
+  flex-direction:column;
+  gap:6px;
 }
 .chatPanel .chFoot{
   flex:0 0 auto;
-  border-top:1px solid var(--border);
-  padding:8px;
+  padding:8px 0 0;
   display:flex;
   flex-direction:column;
   gap:6px;
@@ -199,4 +191,34 @@
   font-size:11.5px;
   color:var(--accent);
   min-height:14px;
+}
+
+/* Fixed brand header at the top of the chat column. */
+.panelBrand{
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding-bottom:12px;
+  border-bottom:1px solid var(--border);
+}
+.panelBrandLogo{
+  flex:0 0 auto;
+  display:flex;
+}
+.panelBrandText{
+  min-width:0;
+}
+.panelBrandName{
+  font-family:var(--font-display);
+  font-size:18px;
+  font-weight:600;
+  line-height:1.1;
+  color:var(--text);
+}
+.panelBrandTagline{
+  margin-top:3px;
+  font-size:12px;
+  line-height:1.3;
+  color:var(--text-dim);
 }

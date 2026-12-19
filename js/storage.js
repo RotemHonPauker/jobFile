@@ -32,9 +32,12 @@ export const DEFAULT_ROW_HEIGHT = 44;
 // there - the table body itself stays neutral). Cycled in creation order;
 // color-mix() in the CSS blends these lightly over the real surface color,
 // so the same hue list reads fine in both the light and dark themes.
+// Order matters: tabs take these in creation order, so neighbors are picked to
+// look different from each other. First is the site's own blue; no amber or
+// yellow, since those belong to the starred-row tint.
 export const GROUP_COLOR_PALETTE = [
-  '#6366f1', '#d97706', '#059669', '#e11d48',
-  '#0284c7', '#7c3aed', '#ea580c', '#db2777',
+  '#0a66c2', '#d9642b', '#0e8f86', '#7a5bc2',
+  '#c2446e', '#4a8f3c', '#64748b', '#8a6d4b',
 ];
 
 // "company", "role" and "link" are fixed fields on every row (always shown,

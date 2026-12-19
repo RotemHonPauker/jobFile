@@ -1,58 +1,13 @@
-// Modal wiring: editing an existing chat's linked rows, delete confirmation,
-// and the one-time Gemini API key setup gate (same blocking-screen pattern
+// Modal wiring: delete confirmation, and the one-time Gemini API key setup gate (same blocking-screen pattern
 // Fraza uses for its Supabase/Gemini keys).
 // Adding an opportunity itself has no modal of its own - it happens by
 // typing straight into the table's own draft row (see DRAFT_ROW_ID in
-// table.js and createRowFromDraft in app.js). Starting a NEW chat has no
-// modal either anymore - see initNewChatButton in app.js.
+// table.js and createRowFromDraft in app.js). Starting a chat, and choosing
+// which rows it's about, has no modal either - it's the table's checkboxes
+// (see toggleChatSelect and startNewChat in app.js).
 
-import { h, rowLabel } from './utils.js';
 import { testApiKey } from './gemini.js';
 import { setApiKey } from './storage.js';
-
-/* ---------------- row picker (used by edit-links) ---------------- */
-function buildRowPicker(containerEl, rows, selectedIds) {
-  containerEl.innerHTML = '';
-  if (rows.length === 0) {
-    containerEl.appendChild(h('div', { class: 'rowPickerEmpty', text: 'No opportunities yet.' }));
-    return;
-  }
-  rows.forEach((row) => {
-    const item = h('div', { class: 'rowPickerItem' });
-    const cb = h('input', { type: 'checkbox' });
-    cb.id = 'rowpick_' + row.id;
-    cb.checked = selectedIds.includes(row.id);
-    cb.dataset.rowId = row.id;
-    item.appendChild(cb);
-    const label = h('label', { for: cb.id, text: rowLabel(row) });
-    item.appendChild(label);
-    containerEl.appendChild(item);
-  });
-}
-
-function readSelectedRowIds(containerEl) {
-  return [...containerEl.querySelectorAll('input[type=checkbox]:checked')].map((cb) => cb.dataset.rowId);
-}
-
-/* ---------------- edit linked rows for an existing chat ---------------- */
-let editLinksChatId = null;
-export function openEditLinksModal(chat, rows) {
-  editLinksChatId = chat.id;
-  buildRowPicker(document.getElementById('editLinksRowPicker'), rows, chat.linkedRowIds || []);
-  document.getElementById('editLinksModal').classList.add('open');
-}
-
-export function initEditLinksModal(onConfirm) {
-  document.getElementById('editLinksCancel').addEventListener('click', () => {
-    document.getElementById('editLinksModal').classList.remove('open');
-  });
-  document.getElementById('editLinksConfirm').addEventListener('click', () => {
-    const rowIds = readSelectedRowIds(document.getElementById('editLinksRowPicker'));
-    document.getElementById('editLinksModal').classList.remove('open');
-    if (editLinksChatId) onConfirm(editLinksChatId, rowIds);
-    editLinksChatId = null;
-  });
-}
 
 /* ---------------- generic confirm ---------------- */
 let confirmResolve = null;

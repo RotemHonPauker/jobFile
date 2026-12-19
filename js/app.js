@@ -46,13 +46,12 @@ import {
   initCellEditor,
   initColMenu,
   initTabMenu,
+  initCellContextMenu,
   DRAFT_ROW_ID,
 } from './table.js';
-import { renderPanelsLayer, updatePendingBubble, showPanelToast } from './chatPanel.js';
+import { refreshPanelLinks, renderPanelsLayer, updatePendingBubble, showPanelToast } from './chatPanel.js';
 import { openReviewModal, initReviewModal } from './reviewModal.js';
 import {
-  openEditLinksModal,
-  initEditLinksModal,
   askConfirm,
   initConfirmModal,
   initApiKeyModal,
@@ -326,6 +325,51 @@ async function toggleStar(rowId) {
   renderTableOnly();
 }
 
+// Manual row order is the order of state.rows (= createdAt, which is what the
+// DB index loads by). With a column sort active, the table shows a different
+// order than state.rows; moving a row then first "freezes" what's on screen as
+// the manual order and turns the sort indicator off (see moveRow), so the
+// neighbor is always the one next to it in the order currently displayed.
+function displayedVisibleRows() {
+  return (state.sort.key ? sortedRows() : state.rows).filter((r) => !r.hidden);
+}
+
+function visibleNeighbor(rowId, dir) {
+  const visible = displayedVisibleRows();
+  const i = visible.findIndex((r) => r.id === rowId);
+  if (i === -1) return null;
+  return visible[i + dir] || null;
+}
+
+async function moveRow(rowId, dir) {
+  const other = visibleNeighbor(rowId, dir);
+  const row = state.rows.find((r) => r.id === rowId);
+  if (!other || !row) return;
+  if (state.sort.key) {
+    // Keep the rows exactly as displayed (hidden ones already sort last),
+    // but switch the column's sort indicator off.
+    state.rows = sortedRows();
+    state.sort = { key: null, dir: 'asc' };
+    saveSort(state.sort);
+  }
+  // Swap the two rows' positions, then re-number createdAt so it's strictly
+  // increasing in the new order (rows created in the same millisecond share a
+  // timestamp, so swapping timestamps alone wouldn't change anything).
+  const i = state.rows.indexOf(row);
+  const j = state.rows.indexOf(other);
+  [state.rows[i], state.rows[j]] = [state.rows[j], state.rows[i]];
+  const base = Math.min(...state.rows.map((r) => r.createdAt || 0));
+  const changed = [];
+  state.rows.forEach((r, k) => {
+    if (r.createdAt !== base + k) {
+      r.createdAt = base + k;
+      changed.push(r);
+    }
+  });
+  await Promise.all(changed.map((r) => putRow(r)));
+  renderTableOnly();
+}
+
 // A hidden row isn't deleted - it stays in state.rows and the DB exactly
 // like any other row, just flagged. sortedRows() is what actually keeps it
 // out of the way, by always ranking it after every visible row.
@@ -346,7 +390,18 @@ async function toggleRowHidden(rowId) {
 function toggleChatSelect(rowId) {
   if (state.selectedChatRowIds.has(rowId)) state.selectedChatRowIds.delete(rowId);
   else state.selectedChatRowIds.add(rowId);
+  syncOpenChatLinks();
   updateNewChatBadge();
+}
+
+// The table's checkboxes are the one place rows are linked to a chat: with a
+// chat open they ARE its linked rows (checking adds a row, unchecking removes
+// it); with none open they're what the next New chat will be about.
+function syncOpenChatLinks() {
+  const chat = state.chats.find((c) => c.id === state.openChatIds[0]);
+  if (!chat) return;
+  chat.linkedRowIds = state.rows.filter((r) => state.selectedChatRowIds.has(r.id)).map((r) => r.id);
+  refreshPanelLinks(chat, rowsById(), panelHandlers);
 }
 
 // Patches the header button that table.js builds, in place - its title and
@@ -382,9 +437,8 @@ function updateNewChatBadge() {
 // inside the table's own header row (see table.js) and is rebuilt on every
 // full render, rather than being a static element wired once at boot.
 function startNewChat() {
-  const rowIds = Array.from(state.selectedChatRowIds);
-  state.selectedChatRowIds.clear();
-  if (rowIds.length > 0) renderTableOnly(); // uncheck the boxes that were selected
+  // The boxes stay checked: they're the new chat's linked rows from here on.
+  const rowIds = state.rows.filter((r) => state.selectedChatRowIds.has(r.id)).map((r) => r.id);
   createChat(null, rowIds);
 }
 
@@ -432,6 +486,9 @@ const tableHandlers = {
     persistColumns();
   },
   onToggleStar: toggleStar,
+  isSortActive: () => !!state.sort.key,
+  canMoveRow: (rowId, dir) => visibleNeighbor(rowId, dir) !== null,
+  onMoveRow: moveRow,
   onToggleRowHidden: toggleRowHidden,
   isChatSelected: (rowId) => state.selectedChatRowIds.has(rowId),
   onToggleChatSelect: toggleChatSelect,
@@ -448,7 +505,11 @@ const tableHandlers = {
     persistColumns();
   },
   onSortColumn: (key) => {
-    state.sort = state.sort.key === key ? { key, dir: state.sort.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: 'asc' };
+    // Three states per column: ascending -> descending -> off (back to the
+    // manual row order, which the move up/down arrows work on).
+    if (state.sort.key !== key) state.sort = { key, dir: 'asc' };
+    else if (state.sort.dir === 'asc') state.sort = { key, dir: 'desc' };
+    else state.sort = { key: null, dir: 'asc' };
     saveSort(state.sort);
     renderTableOnly();
   },
@@ -887,10 +948,6 @@ async function closeChatById(id, { confirmIfUnsaved }) {
   return true;
 }
 
-async function closePanel(id) {
-  await closeChatById(id, { confirmIfUnsaved: true });
-}
-
 async function openPanel(id) {
   if (state.openChatIds.includes(id)) {
     renderAll();
@@ -1109,13 +1166,14 @@ async function applyReviewResult(chatId, result) {
 }
 
 const panelHandlers = {
-  onClose: closePanel,
+  onRemoveLink: (chatId, rowId) => {
+    // Same as unchecking the row's box in the table, which is what it is.
+    state.selectedChatRowIds.delete(rowId);
+    renderTableOnly();
+    syncOpenChatLinks();
+  },
   onSend: sendMessage,
   onUpdateTable: runTableUpdate,
-  onEditLinks: (chatId) => {
-    const chat = state.chats.find((c) => c.id === chatId);
-    if (chat) openEditLinksModal(chat, state.rows);
-  },
 };
 
 /* ---------------- boot ---------------- */
@@ -1123,17 +1181,12 @@ async function boot() {
   initCellEditor();
   initColMenu();
   initTabMenu();
+  initCellContextMenu();
   initConfirmModal();
   initReviewModal();
   initSettingsModal();
   initDataSettings();
   initPanelResize();
-  initEditLinksModal((chatId, rowIds) => {
-    const chat = state.chats.find((c) => c.id === chatId);
-    if (!chat) return;
-    chat.linkedRowIds = rowIds;
-    renderAll();
-  });
   initApiKeyModal((key) => {
     state.apiKey = key;
   });

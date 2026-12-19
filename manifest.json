@@ -1,13 +1,13 @@
 {
-  "name": "Job File",
-  "short_name": "Job File",
+  "name": "Tamiza",
+  "short_name": "Tamiza",
   "description": "A personal job-search tracker: a customizable opportunities table and a per-opportunity Gemini research chat.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#f6f5f1",
-  "theme_color": "#2f6f68",
+  "background_color": "#f4f2ee",
+  "theme_color": "#0a66c2",
   "dir": "ltr",
   "lang": "en",
   "icons": [

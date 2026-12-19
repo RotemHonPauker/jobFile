@@ -1,4 +1,4 @@
-# Job File
+# Tamiza
 
 A personal job-search tracker: a table of opportunities with columns you define
 yourself (organized into tabs, so a wide table stays readable), and a research
@@ -52,7 +52,11 @@ pushing to `main`:
 
 ```
 index.html           Entry point - all static markup
-css/styles.css        All styling (light/dark tokens, the table, the chats, the modals)
+css/base.css          Design tokens (light/dark), resets, topbar/buttons
+css/table.css         The opportunities table, tabs, the inline cell editor
+css/chat.css          The floating chat panel(s)
+css/modals.css        Every modal overlay (add-opportunity, settings, confirm, API key, ...)
+css/review.css        The review/approve screen for table updates
 js/app.js             Central state and wiring - pulls in every other module
 js/db.js              IndexedDB - rows (opportunities) only; chats are never persisted
 js/storage.js         localStorage - API key, column schema, tab/group schema, text direction, panel side

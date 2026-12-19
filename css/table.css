@@ -85,10 +85,12 @@ table.track thead th{
   text-align:start;
   font-size:12.5px;
   font-weight:600;
-  color:var(--text-dim);
+  color:var(--text);
   padding:12px 14px;
   border-bottom:1px solid var(--border);
-  background:var(--surface-2);
+  /* Nearly the surface color, a hair toward the beige - not the full
+     --surface-2, which read as a heavy gray band. */
+  background:color-mix(in srgb, var(--surface-2) 40%, var(--surface));
   white-space:nowrap;
   overflow:hidden;
   position:sticky;
@@ -99,7 +101,6 @@ table.track thead th.fixedCol{
   position:sticky;
   inset-inline-start:0;
   z-index:3;
-  border-inline-end:1px solid var(--border);
 }
 table.track thead th.fixedCol.star{
   padding:0;
@@ -113,17 +114,16 @@ table.track thead th.fixedCol.star{
   display:inline-flex;
   align-items:center;
   justify-content:center;
-  width:28px;
-  height:28px;
+  width:30px;
+  height:30px;
   border:none;
-  background:transparent;
-  border-radius:8px;
-  color:var(--text-dim);
+  background:var(--accent);
+  border-radius:9px;
+  color:var(--accent-ink);
   cursor:pointer;
 }
 .newChatHeaderBtn:hover{
-  background:var(--surface);
-  color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 85%, #000);
 }
 .newChatBadge{
   position:absolute;
@@ -133,8 +133,9 @@ table.track thead th.fixedCol.star{
   height:14px;
   padding:0 3px;
   border-radius:7px;
-  background:var(--accent);
-  color:var(--accent-ink);
+  background:var(--surface);
+  color:var(--accent);
+  box-shadow:0 0 0 1px var(--accent);
   font-size:10px;
   font-weight:700;
   line-height:14px;
@@ -157,7 +158,20 @@ table.track thead th.fixedCol.star{
   font-size:12px;
   line-height:1;
   cursor:pointer;
+  /* Hidden until the header is hovered (or the sort is active), so a row of
+     identical icons doesn't sit on every column all the time. Faded, not
+     display:none, so showing it never shifts the label. */
+  opacity:0;
+}
+table.track thead th:hover .colSortBtn{
   opacity:.55;
+}
+table.track thead th:hover .colSortBtn:hover,
+table.track thead th .colSortBtn.active{
+  opacity:1;
+}
+.colSortBtn:focus-visible{
+  opacity:1;
 }
 .colSortBtn:hover{
   opacity:1;
@@ -169,7 +183,7 @@ table.track thead th.fixedCol.star{
   color:var(--accent);
 }
 table.track thead th.fixedCol.company{
-  inset-inline-start:36px;
+  inset-inline-start:56px;
 }
 /* .role and .link headers get inset-inline-start set inline by table.js,
    since those two columns are user-resizable and so is everything before
@@ -201,7 +215,7 @@ table.track tbody td.fixedCol.star{
   text-align:center;
 }
 table.track tbody td.fixedCol.company{
-  inset-inline-start:36px;
+  inset-inline-start:56px;
   font-weight:600;
 }
 table.track tbody td.fixedCol.role{
@@ -244,6 +258,19 @@ table.track tbody td.fixedCol.link{
 }
 table.track tbody tr:hover td{
   background:var(--surface-2);
+}
+/* A starred row is tinted amber (the star's own color) across the whole row,
+   sticky cells included. Mixed with the current surface rather than a fixed
+   light color, so it stays a muted gold in dark mode instead of glaring. Must
+   come after the plain :hover rule above (same specificity) so the row keeps
+   its tint on hover, just a notch stronger. */
+table.track tbody tr.rowStarred td,
+table.track tbody tr.rowStarred td.fixedCol{
+  background:color-mix(in srgb, #d9a441 14%, var(--surface));
+}
+table.track tbody tr.rowStarred:hover td,
+table.track tbody tr.rowStarred:hover td.fixedCol{
+  background:color-mix(in srgb, #d9a441 22%, var(--surface));
 }
 /* ---------- the star toggle ---------- */
 .starBtn{
@@ -299,7 +326,7 @@ table.track tbody tr:hover td{
 .groupTab{
   border:1px solid var(--border);
   border-radius:9px;
-  background:color-mix(in srgb, var(--group-color, var(--border)) 14%, var(--surface));
+  background:color-mix(in srgb, var(--group-color, var(--border)) 32%, var(--surface));
 }
 .groupTab.active{
   border-color:var(--group-color, var(--border));
@@ -345,8 +372,11 @@ table.track tbody tr:hover td{
   color:var(--accent);
   background:color-mix(in srgb, var(--accent) 14%, transparent);
 }
-.groupTab:hover .groupTabLabel{
-  color:var(--accent);
+/* Hover darkens the tab's background (same step as the column headers)
+   instead of recoloring the label. */
+.groupTab:hover,
+.groupTab.active:hover{
+  background:color-mix(in srgb, var(--group-color, var(--border)) 38%, var(--surface));
 }
 .groupTabInput{
   box-sizing:border-box;
@@ -588,14 +618,21 @@ table.track tbody tr.rowHidden td{
 .colMenuItem:hover{
   background:var(--surface-2);
 }
+/* The cell right-click menu reuses .colMenu/.colMenuItem's look, just
+   narrower - it only ever holds one or two plain text items, not the
+   column menu's icon rows. */
+.cellContextMenu{
+  min-width:110px;
+}
 /* ---------- editable column header labels (tinted per the active tab) ---------- */
 table.track thead th.colHeader{
-  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 16%, var(--surface-2));
+  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 32%, var(--surface));
+  color:color-mix(in srgb, var(--group-color, var(--text)) 45%, var(--text));
 }
 /* A subtle lift over the header's own tint, not a new color - signals
    "clickable" without touching the label's text. */
 table.track thead th.colHeader:hover{
-  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 24%, var(--surface-2));
+  background:color-mix(in srgb, var(--group-color, var(--surface-2)) 38%, var(--surface));
 }
 /* Holds the rename button and the "..." menu button side by side - the
    rename button still truncates with an ellipsis; the menu button keeps its
@@ -638,6 +675,20 @@ table.track thead th.colHeader:hover{
   display:inline-flex;
   align-items:center;
   justify-content:center;
+  opacity:0;
+}
+table.track thead th:hover .colMenuBtn,
+.colMenuBtn:focus-visible{
+  opacity:1;
+}
+/* No hover on touch screens - keep the icons visible there. */
+@media (hover:none){
+  .colSortBtn{
+    opacity:.55;
+  }
+  .colMenuBtn{
+    opacity:1;
+  }
 }
 .colMenuBtn:hover{
   background:color-mix(in srgb, var(--accent) 14%, transparent);
@@ -757,3 +808,35 @@ table.track tbody td.fixedCol:has(.rowResizeHandleActive){
 }
 /* Same story as .colResizeHandle: the drag overlay in table.js handles the
    cursor and text-selection suppression, not a CSS class on <body>. */
+/* Checkbox + stacked move arrows share the narrow leftmost cell. */
+.rowSelectBox{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:3px;
+}
+.rowMoveArrows{
+  display:flex;
+  flex-direction:column;
+}
+.rowMoveBtn{
+  width:20px;
+  height:16px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  color:var(--text);
+  border-radius:4px;
+  cursor:pointer;
+}
+.rowMoveBtn:hover:not(:disabled){
+  background:var(--surface-2);
+  color:var(--accent);
+}
+.rowMoveBtn:disabled{
+  opacity:.22;
+  cursor:default;
+}

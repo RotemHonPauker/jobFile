@@ -3,12 +3,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Job File</title>
+<title>Tamiza</title>
 <meta name="description" content="A personal job-search tracker: a fully customizable table of opportunities, and a per-opportunity (or multi-opportunity) research chat with Gemini, including live web search.">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#2f6f68">
+<meta name="theme-color" content="#0a66c2">
 <link rel="icon" href="icons/icon-192.png">
-<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
      half-usable layout on phones and small tablets. -->
 <div class="screenGate" id="screenGate">
   <div class="screenGateCard">
-    <h2>Job File needs a wider screen</h2>
+    <h2>Tamiza needs a wider screen</h2>
     <p>This app isn't designed for small screens yet. Please open it on a laptop or desktop, with the browser window at least 1024px wide.</p>
   </div>
 </div>
@@ -117,23 +117,19 @@
   </div>
 </div>
 
-<!-- ===================== MODALS ===================== -->
-<!-- Starting a chat has no modal of its own anymore: check opportunities
-     right in the table (see .rowChatSelect in js/table.js), then click the
-     New chat / Start chat (N) button in the table's own header row (see
-     tableHandlers.onNewChat in js/app.js). -->
-<div class="modalOverlay" id="editLinksModal">
-  <div class="modalCard">
-    <h2>Linked opportunities</h2>
-    <p>Choose which rows this chat is about. You can link it to several, for example to compare offers.</p>
-    <div class="rowPicker" id="editLinksRowPicker"></div>
-    <div class="modalActions">
-      <button class="btn" id="editLinksCancel">Cancel</button>
-      <button class="btn btn-primary" id="editLinksConfirm">Save</button>
-    </div>
-  </div>
+<!-- ===================== CELL RIGHT-CLICK MENU (overlay) ===================== -->
+<!-- Right-click on any cell for an edit-free copy (left-click opens the
+     inline editor above instead) - see openCellContextMenu in js/table.js. -->
+<div class="cellEditor colMenu cellContextMenu" id="cellContextMenu">
+  <button class="colMenuItem" id="cellContextMenuCopy" type="button">Copy</button>
 </div>
 
+<!-- ===================== MODALS ===================== -->
+<!-- Starting a chat, and choosing which rows it's about, has no modal: check
+     opportunities right in the table (see .rowChatSelect in js/table.js). With
+     no chat open the checked rows are what New chat will be about; with one
+     open, checking/unchecking adds/removes rows from it live (see
+     toggleChatSelect in js/app.js). -->
 <div class="modalOverlay" id="settingsModal">
   <div class="modalCard">
     <h2>Settings</h2>
@@ -226,7 +222,7 @@
   <div class="modalCard" style="max-width:420px;">
     <h2>Connect to Gemini</h2>
     <p>
-      Job File talks to Gemini using your own API key. The key is stored only in this browser
+      Tamiza talks to Gemini using your own API key. The key is stored only in this browser
       (localStorage) and is never sent anywhere except to Google. Get a free key at
       <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
     </p>

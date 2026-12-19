@@ -52,7 +52,7 @@ export function exportToExcel(rows, columns, groups) {
   });
 
   const stamp = new Date().toISOString().slice(0, 10);
-  XLSX.writeFile(wb, 'Job File ' + stamp + '.xlsx');
+  XLSX.writeFile(wb, 'Tamiza ' + stamp + '.xlsx');
 }
 
 /* ---------------- import: read ---------------- */
@@ -114,7 +114,7 @@ export function planImport(sheets) {
       error:
         "The sheets in this file don't all list the same number of rows (" +
         parsedSheets.map((s, i) => s.name + ': ' + counts[i]).join(', ') +
-        "). Job File assumes row N is the same opportunity on every sheet, so it can only import a file where every sheet has the same number of rows, in the same order.",
+        "). Tamiza assumes row N is the same opportunity on every sheet, so it can only import a file where every sheet has the same number of rows, in the same order.",
     };
   }
 

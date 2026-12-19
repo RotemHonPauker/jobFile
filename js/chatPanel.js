@@ -6,10 +6,11 @@
 // never persisted (see js/app.js): this is just the live, in-memory view
 // of whatever is open right now.
 
-import { h, initials, colorFor, rowLabel } from './utils.js';
+import { h, rowLabel } from './utils.js';
 
 export function renderPanelsLayer(layerEl, side, openChatIds, chats, rowsById, handlers) {
   layerEl.innerHTML = '';
+  layerEl.appendChild(buildBrandHeader());
   if (openChatIds.length === 0) {
     layerEl.appendChild(buildEmptyState());
     return;
@@ -23,6 +24,33 @@ export function renderPanelsLayer(layerEl, side, openChatIds, chats, rowsById, h
   });
 }
 
+// App name + tagline: the one place they live, so renaming is a two-line edit.
+const BRAND_NAME = 'Tamiza';
+const BRAND_TAGLINE = 'Your job search, minus the noise.';
+
+// Same 3x3 "T" as icons/icon-192.png, drawn inline so it stays crisp.
+const BRAND_LOGO_SVG =
+  '<svg width="32" height="32" viewBox="0 0 96 96" aria-hidden="true">' +
+  '<clipPath id="brandLogoClip"><rect width="96" height="96" rx="22"/></clipPath>' +
+  '<g clip-path="url(#brandLogoClip)">' +
+  '<rect width="96" height="32" fill="#0A66C2"/><rect x="32" y="32" width="32" height="64" fill="#0A66C2"/>' +
+  '<rect y="32" width="32" height="32" fill="#378FE9"/><rect x="64" y="32" width="32" height="32" fill="#9DC3F0"/>' +
+  '<rect y="64" width="32" height="32" fill="#004182"/><rect x="64" y="64" width="32" height="32" fill="#70B5F9"/>' +
+  '</g></svg>';
+
+// Fixed at the top of the column, whether or not a chat is open.
+function buildBrandHeader() {
+  const wrap = h('div', { class: 'panelBrand' });
+  const logo = h('div', { class: 'panelBrandLogo' });
+  logo.innerHTML = BRAND_LOGO_SVG;
+  const text = h('div', { class: 'panelBrandText' });
+  text.appendChild(h('div', { class: 'panelBrandName' }, [BRAND_NAME]));
+  text.appendChild(h('div', { class: 'panelBrandTagline' }, [BRAND_TAGLINE]));
+  wrap.appendChild(logo);
+  wrap.appendChild(text);
+  return wrap;
+}
+
 // Shown instead of any chat panels when none are open - the column stays
 // reserved at its full width either way (see applyPanelWidth in app.js), so
 // this is what fills it rather than leaving it blank.
@@ -34,35 +62,45 @@ function buildEmptyState() {
   return wrap;
 }
 
+// No card title/avatar/close button: the column holds exactly one chat, so
+// the only header needed is which opportunities it's about. Each is a chip
+// (x removes it). Adding is done with the table's own checkboxes, which stay
+// in sync with this row (see toggleChatSelect in app.js).
+function buildLinksRow(chat, rowsById, handlers) {
+  const links = h('div', { class: 'chLinks' });
+  const rows = (chat.linkedRowIds || []).map((id) => rowsById[id]).filter(Boolean);
+  rows.forEach((row) => {
+    const chip = h('span', { class: 'linkChip' });
+    chip.appendChild(h('span', { class: 'linkChipLabel', title: rowLabel(row), text: rowLabel(row) }));
+    const rm = h('button', { class: 'linkChipRemove', type: 'button', title: 'Remove from this chat', 'aria-label': 'Remove ' + rowLabel(row) });
+    rm.innerHTML =
+      '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    rm.addEventListener('click', () => handlers.onRemoveLink(chat.id, row.id));
+    chip.appendChild(rm);
+    links.appendChild(chip);
+  });
+  if (rows.length === 0) {
+    links.appendChild(
+      h('span', { class: 'linkChipsHint', text: 'Check rows in the table to link them to this chat.' })
+    );
+  }
+  return links;
+}
+
+// Swaps just the chips row in place (no rebuild of the messages or the
+// input), so checking boxes in the table never disturbs what's being typed.
+export function refreshPanelLinks(chat, rowsById, handlers) {
+  const panel = document.querySelector('.chatPanel[data-chat="' + CSS.escape(chat.id) + '"]');
+  if (!panel) return;
+  const old = panel.querySelector('.chLinks');
+  if (old) old.replaceWith(buildLinksRow(chat, rowsById, handlers));
+}
+
 function buildPanelSkeleton(chat, rowsById, handlers) {
   const panel = h('div', { class: 'chatPanel' });
   panel.dataset.chat = chat.id;
 
-  const head = h('div', { class: 'chHead' });
-  const av = h('span', { class: 'avatar', text: initials(chat.title) });
-  av.style.background = colorFor(chat.id);
-  head.appendChild(av);
-
-  const titleWrap = h('div', { class: 'titleWrap' });
-  titleWrap.appendChild(h('div', { class: 'name', text: chat.title || 'Untitled chat' }));
-  const linkedNames = (chat.linkedRowIds || []).map((id) => rowsById[id]).filter(Boolean).map(rowLabel);
-  titleWrap.appendChild(
-    h('div', { class: 'linksLine', text: linkedNames.length ? linkedNames.join(', ') : 'Not linked to a row' })
-  );
-  head.appendChild(titleWrap);
-
-  const linkBtn = h('button', { title: 'Edit linked opportunities', 'aria-label': 'Edit linked opportunities' });
-  linkBtn.innerHTML =
-    '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>';
-  linkBtn.addEventListener('click', () => handlers.onEditLinks(chat.id));
-  head.appendChild(linkBtn);
-
-  const closeBtn = h('button', { title: 'Close', 'aria-label': 'Close' });
-  closeBtn.innerHTML =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
-  closeBtn.addEventListener('click', () => handlers.onClose(chat.id));
-  head.appendChild(closeBtn);
-  panel.appendChild(head);
+  panel.appendChild(buildLinksRow(chat, rowsById, handlers));
 
   panel.appendChild(h('div', { class: 'chBody' }));
 
@@ -105,13 +143,14 @@ export function renderPanelMessages(chat) {
   body.innerHTML = '';
   const msgs = chat.messages || [];
   if (msgs.length === 0) {
-    body.appendChild(
-      h('div', {
-        class: 'chatEmpty',
-        text: 'No messages yet. Paste a job posting, ask about the opportunity, or request research. ' +
-          'Nothing here is saved once you close this panel — use "Update table" to keep what matters.',
-      })
-    );
+    const empty = h('div', { class: 'chatEmpty' });
+    [
+      'No messages yet.',
+      'Paste a job posting, ask about the opportunity, or request research.',
+      'Nothing here is saved when you start a new chat.',
+      'Use "Update table" to keep what matters.',
+    ].forEach((line) => empty.appendChild(h('div', { text: line })));
+    body.appendChild(empty);
   } else {
     msgs.forEach((m) => {
       const bubble = h('div', {

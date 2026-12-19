@@ -18,7 +18,7 @@ let activeEditCell = null; // {rowId, colKey}
 
 const MIN_COL_WIDTH = 60;
 const MIN_ROW_HEIGHT = 30;
-const STAR_COL_WIDTH = 36;
+const STAR_COL_WIDTH = 56; // checkbox + the stacked move up/down arrows
 const ACTIONS_COL_WIDTH = 108; // wide enough for the star, hide and delete buttons
 // Used for the per-row hide/show button (see buildRowTr) to reflect
 // whether that row is currently hidden.
@@ -197,7 +197,7 @@ function buildSortBtn(key, sort, handlers) {
   const btn = h('button', {
     class: 'colSortBtn' + (active ? ' active' : ''),
     type: 'button',
-    title: 'Sort by this column',
+    title: !active ? 'Sort ascending' : sort.dir === 'asc' ? 'Sort descending' : 'Turn sorting off',
     'aria-label': 'Sort by this column',
   }, [active ? (sort.dir === 'desc' ? '\u2193' : '\u2191') : '\u21c5']);
   btn.addEventListener('click', (e) => {
@@ -399,8 +399,37 @@ function buildChatSelectCell(row, handlers, isDraft) {
   });
   cb.checked = handlers.isChatSelected(row.id);
   cb.addEventListener('change', () => handlers.onToggleChatSelect(row.id));
-  td.appendChild(cb);
+  const box = h('div', { class: 'rowSelectBox' });
+  // Arrows first = on the outer (start) edge of the cell, checkbox inside.
+  box.appendChild(buildMoveArrows(row, handlers));
+  box.appendChild(cb);
+  td.appendChild(box);
   return td;
+}
+
+// Stacked up/down arrows beside the checkbox. Disabled (not hidden) when the
+// move isn't possible - first/last visible row or a hidden row - so the
+// column never shifts. With a column sort active a move turns the sort off,
+// keeping the order as currently displayed.
+function buildMoveArrows(row, handlers) {
+  const wrap = h('div', { class: 'rowMoveArrows' });
+  const sorted = handlers.isSortActive();
+  const make = (dir, d, label) => {
+    const btn = h('button', { class: 'rowMoveBtn', type: 'button', 'aria-label': label });
+    btn.innerHTML =
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"></path></svg>';
+    const ok = handlers.canMoveRow(row.id, dir);
+    btn.disabled = !ok;
+    btn.title = sorted ? label + ' (turns the column sort off and keeps the current order)' : label;
+    btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      handlers.onMoveRow(row.id, dir);
+    });
+    return btn;
+  };
+  wrap.appendChild(make(-1, 'M6 15l6-6 6 6', 'Move up'));
+  wrap.appendChild(make(1, 'M6 9l6 6 6-6', 'Move down'));
+  return wrap;
 }
 
 function buildStarButton(row, handlers) {
@@ -443,6 +472,13 @@ function buildTextCell(rowId, colKey, val, clampLines, handlers) {
   text.style.webkitLineClamp = String(clampLines);
   cell.appendChild(text);
   cell.addEventListener('click', (e) => openCellEditor(e.currentTarget, rowId, colKey, val, handlers));
+  // Right-click for a quick, edit-free copy - left-click already opens the
+  // editor (see above), so this doesn't collide with it. Suppresses the
+  // browser's own right-click menu only on cells, not the rest of the page.
+  cell.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    openCellContextMenu(e, val);
+  });
   return cell;
 }
 
@@ -611,7 +647,7 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
 function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
   const rowHeight = row.rowHeight || DEFAULT_ROW_HEIGHT;
   const clampLines = clampLinesFor(rowHeight);
-  const tr = h('tr', { class: (isDraft ? 'draftRow' : '') + (!isDraft && row.hidden ? ' rowHidden' : '') });
+  const tr = h('tr', { class: (isDraft ? 'draftRow' : '') + (!isDraft && row.hidden ? ' rowHidden' : '') + (!isDraft && row.starred ? ' rowStarred' : '') });
   tr.style.height = rowHeight + 'px';
 
   const rowCells = []; // every <td> in this row, for the row-resize pass below
@@ -742,7 +778,11 @@ function openCellEditor(anchorEl, rowId, colKey, currentValue, handlers) {
   editor.style.top = top + 'px';
   editor.style.left = left + 'px';
   input.focus();
-  input.select();
+  // Caret at the end (not select-all), so a click lets you keep typing
+  // instead of risking overwriting the whole value.
+  const end = input.value.length;
+  input.setSelectionRange(end, end);
+  input.scrollTop = input.scrollHeight;
   editor._handlers = handlers;
 }
 
@@ -870,6 +910,66 @@ export function initColMenu() {
     if (menu.style.display === 'block' && !menu.contains(e.target)) {
       closeColMenu();
     }
+  });
+}
+
+/* ---------------- cell right-click menu (copy) ---------------- */
+// One item today (Copy), positioned at the cursor rather than the cell
+// itself - a right-click can land anywhere in a wide cell, and following
+// the click point (like a native context menu) reads more naturally than
+// anchoring to the cell's own corner.
+function openCellContextMenu(e, val) {
+  const menu = document.getElementById('cellContextMenu');
+  const copyBtn = document.getElementById('cellContextMenuCopy');
+  copyBtn.textContent = 'Copy';
+  copyBtn.onclick = () => {
+    navigator.clipboard.writeText(val || '').then(
+      () => {
+        copyBtn.textContent = 'Copied!';
+        setTimeout(closeCellContextMenu, 500);
+      },
+      () => {
+        copyBtn.textContent = "Couldn't copy";
+        setTimeout(closeCellContextMenu, 900);
+      }
+    );
+  };
+
+  menu.style.display = 'block';
+  let top = e.clientY;
+  let left = e.clientX;
+  const maxLeft = window.innerWidth - 160;
+  const maxTop = window.innerHeight - 50;
+  if (left > maxLeft) left = Math.max(10, maxLeft);
+  if (top > maxTop) top = Math.max(10, maxTop);
+  menu.style.top = top + 'px';
+  menu.style.left = left + 'px';
+}
+
+function closeCellContextMenu() {
+  document.getElementById('cellContextMenu').style.display = 'none';
+}
+
+export function initCellContextMenu() {
+  document.addEventListener('mousedown', (e) => {
+    const menu = document.getElementById('cellContextMenu');
+    if (menu.style.display === 'block' && !menu.contains(e.target)) {
+      closeCellContextMenu();
+    }
+  });
+  // A right-click anywhere outside a cell (including on the menu's own
+  // backdrop) should close whatever copy menu is open, so the browser's
+  // own context menu can show there as usual next time. Right-clicking
+  // another cell needs no help here - its own handler (above) already
+  // repositions this same singleton menu, which replaces whatever was
+  // open; closing it again here first would just make it flash.
+  document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('.cell')) return;
+    const menu = document.getElementById('cellContextMenu');
+    if (menu.style.display === 'block') closeCellContextMenu();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeCellContextMenu();
   });
 }
 

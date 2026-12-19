@@ -1,14 +1,14 @@
 /* Design tokens (light/dark), resets, and the topbar/buttons used everywhere. */
 :root{
-  --bg:#f6f5f1;
+  --bg:#f4f2ee;
   --surface:#ffffff;
-  --surface-2:#eeece5;
-  --border:#ddd9cf;
+  --surface-2:#eae6df;
+  --border:#dedad3;
   --text:#232320;
-  --text-dim:#6b6a63;
-  --accent:#2f6f68;
+  --text-dim:#66645f;
+  --accent:#0a66c2;
   --accent-ink:#ffffff;
-  --accent-soft:#e3efed;
+  --accent-soft:#e1ecf8;
   --danger:#a6433a;
   --danger-soft:#f6e6e3;
   --shadow:0 8px 24px rgba(30,28,20,.12);
@@ -25,9 +25,9 @@
     --border:#383b40;
     --text:#eceae4;
     --text-dim:#9b9a94;
-    --accent:#5fb3a8;
-    --accent-ink:#0e1513;
-    --accent-soft:#223330;
+    --accent:#70b5f9;
+    --accent-ink:#0b1a2b;
+    --accent-soft:#1a2a3d;
     --danger:#d9897e;
     --danger-soft:#3a2420;
     --shadow:0 8px 28px rgba(0,0,0,.45);
@@ -41,9 +41,9 @@
   --border:#383b40;
   --text:#eceae4;
   --text-dim:#9b9a94;
-  --accent:#5fb3a8;
-  --accent-ink:#0e1513;
-  --accent-soft:#223330;
+  --accent:#70b5f9;
+  --accent-ink:#0b1a2b;
+  --accent-soft:#1a2a3d;
   --danger:#d9897e;
   --danger-soft:#3a2420;
   --shadow:0 8px 28px rgba(0,0,0,.45);
