@@ -1,7 +1,7 @@
 /* The chat panel(s): layout, messages, the footer input row. */
 /* ---------- chat panel (a full-height column beside the table, one chat at a time - see .splitLayout in table.css) ---------- */
 .panelsLayer{
-  width:340px; /* set to the dragged panel width in app.js - always reserved, chat open or not */
+  width:340px; /* set to the dragged panel width in chat.js - always reserved, chat open or not */
   flex:0 0 auto;
   display:flex;
   flex-direction:column;

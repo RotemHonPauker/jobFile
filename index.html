@@ -14,6 +14,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/table.css">
+<link rel="stylesheet" href="css/tableHeader.css">
+<link rel="stylesheet" href="css/tableMenus.css">
 <link rel="stylesheet" href="css/chat.css">
 <link rel="stylesheet" href="css/modals.css">
 <link rel="stylesheet" href="css/review.css">
@@ -38,9 +40,9 @@
      that's where they now live. -->
 
 <!-- ===================== SPLIT LAYOUT: table + chat panels side by side ===================== -->
-<!-- .side-left/.side-right (set in app.js from the Settings "Chat panel
+<!-- .side-left/.side-right (set in chat.js from the Settings "Chat panel
      side" choice) just flips flex-direction, so the DOM order below never
-     needs to change - see initPanelResize in app.js for the draggable
+     needs to change - see initPanelResize in chat.js for the draggable
      splitter between the two sides. -->
 <div class="splitLayout side-right" id="splitLayout">
   <div class="mainLayout">
@@ -52,7 +54,7 @@
 
   <div class="panelResizeHandle" id="panelResizeHandle" title="Drag to resize"></div>
 
-  <!-- A single open chat at a time (see MAX_OPEN_PANELS in app.js), filling
+  <!-- A single open chat at a time (see MAX_OPEN_PANELS in state.js), filling
        this column's full height (see js/chatPanel.js) - always reserved at
        its dragged width, chat open or not, so the table's width never
        shifts just from opening or closing a chat; shows a placeholder when
@@ -119,7 +121,7 @@
 
 <!-- ===================== CELL RIGHT-CLICK MENU (overlay) ===================== -->
 <!-- Right-click on any cell for an edit-free copy (left-click opens the
-     inline editor above instead) - see openCellContextMenu in js/table.js. -->
+     inline editor above instead) - see openCellContextMenu in js/tableMenus.js. -->
 <div class="cellEditor colMenu cellContextMenu" id="cellContextMenu">
   <button class="colMenuItem" id="cellContextMenuCopy" type="button">Copy</button>
 </div>
@@ -129,7 +131,7 @@
      opportunities right in the table (see .rowChatSelect in js/table.js). With
      no chat open the checked rows are what New chat will be about; with one
      open, checking/unchecking adds/removes rows from it live (see
-     toggleChatSelect in js/app.js). -->
+     toggleChatSelect in js/chat.js). -->
 <div class="modalOverlay" id="settingsModal">
   <div class="modalCard">
     <h2>Settings</h2>

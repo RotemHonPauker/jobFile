@@ -1,25 +1,30 @@
 // The main table: one row per job opportunity. The leftmost column (a
 // chat-select checkbox), "Company", "Role" and "Link" are fixed,
 // always-present fields (sticky, first four columns, shown no matter which
-// tab is open); everything else is a user-defined column,
-// grouped into tabs ("groups", each with its own color) so a wide table
-// stays manageable. Columns and rows are manually resizable - column widths
-// live on the column/group objects, row height on the row itself - and
-// overflowing text clips with an ellipsis rather than growing the row
-// (click the cell to see the full value, same popup used to edit it).
-// Also handles the floating cell editor and the "manage columns/tabs"
-// settings lists. No state lives here - callers pass data in and get
-// notified through the handlers object.
+// tab is open); everything else is a user-defined column, grouped into tabs
+// ("groups", each with its own color) so a wide table stays manageable.
+// Columns and rows are manually resizable - column widths live on the
+// column/group objects, row height on the row itself - and overflowing text
+// clips with an ellipsis rather than growing the row (click the cell to see
+// the full value, same popup used to edit it).
+//
+// This file: the table body - the resize handles, the fixed leftmost
+// columns, single cells, the main render and the floating cell editor.
+// The tab bar and column headers are in tableHeader.js; the column, cell
+// and tab menus in tableMenus.js. No state lives here - callers pass data
+// in and get notified through the handlers object.
 
 import { h } from './utils.js';
 import { DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT } from './storage.js';
+import { buildFixedHeaderLabel, buildColumnHeader, buildAddColumnHeader, buildGroupTab, buildColSpecs, buildColgroup } from './tableHeader.js';
+import { openCellContextMenu } from './tableMenus.js';
 
 let activeEditCell = null; // {rowId, colKey}
 
 const MIN_COL_WIDTH = 60;
 const MIN_ROW_HEIGHT = 30;
-const STAR_COL_WIDTH = 56; // checkbox + the stacked move up/down arrows
-const ACTIONS_COL_WIDTH = 140; // wide enough for the star, copy, hide and delete buttons
+export const STAR_COL_WIDTH = 56; // checkbox + the stacked move up/down arrows
+export const ACTIONS_COL_WIDTH = 140; // wide enough for the star, copy, hide and delete buttons
 // Used for the per-row hide/show button (see buildRowTr) to reflect
 // whether that row is currently hidden.
 const EYE_ICON_SVG =
@@ -61,7 +66,7 @@ const STAR_PATH = '<polygon points="12 2.5 15.1 9 22 10 16.8 14.8 18.2 21.5 12 1
 
 // Id of the single placeholder row shown (instead of a table-replacing empty
 // message) when there are no real opportunities yet. Filling in any of its
-// cells is what actually creates the first real row - see app.js.
+// cells is what actually creates the first real row - see rowsAndColumns.js.
 export const DRAFT_ROW_ID = '__draft__';
 
 /* ---------------- resize handles (shared by columns and rows) ---------------- */
@@ -186,204 +191,6 @@ function attachRowResize(td, tr, rowId, handlers) {
     document.addEventListener('mouseup', onUp);
   });
   td.appendChild(handle);
-}
-
-/* ---------------- column headers ---------------- */
-
-// A dedicated sort button, used the same way on every header (fixed and
-// dynamic). A dynamic column's header is already mostly taken up by the
-// rename button and the kebab menu, so sorting can't live on a plain click
-// of the header itself without colliding with rename - a separate icon
-// avoids that ambiguity everywhere, fixed headers included, rather than
-// having two different click behaviors depending on the column.
-function buildSortBtn(key, sort, handlers) {
-  const active = sort && sort.key === key;
-  const btn = h('button', {
-    class: 'colSortBtn' + (active ? ' active' : ''),
-    type: 'button',
-    title: !active ? 'Sort ascending' : sort.dir === 'asc' ? 'Sort descending' : 'Turn sorting off',
-    'aria-label': 'Sort by this column',
-  }, [active ? (sort.dir === 'desc' ? '\u2193' : '\u2191') : '\u21c5']);
-  btn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    handlers.onSortColumn(key);
-  });
-  return btn;
-}
-
-// Company/Role/Link have no rename or menu - just a label and the sort
-// button - but reuse the same flex row class as the dynamic headers so both
-// line up the same way.
-function buildFixedHeaderLabel(label, key, sort, handlers) {
-  const row = h('div', { class: 'colHeaderRow' });
-  row.appendChild(h('span', { class: 'colHeaderLabel fixedHeaderLabel', text: label }));
-  row.appendChild(buildSortBtn(key, sort, handlers));
-  return row;
-}
-
-// A column's header: click the label to rename it inline. Tinted with the
-// active tab's own color (group), set as a CSS custom property.
-function buildColumnHeader(col, handlers, activeGroup, groups, visibleColumns, sort) {
-  const th = h('th', { class: 'colHeader' });
-  if (activeGroup && activeGroup.color) th.style.setProperty('--group-color', activeGroup.color);
-
-  function showLabel() {
-    th.innerHTML = '';
-    const row = h('div', { class: 'colHeaderRow' });
-    const btn = h('button', { class: 'colHeaderLabel', type: 'button', title: 'Edit title' }, [col.label]);
-    btn.addEventListener('click', showInput);
-    row.appendChild(btn);
-
-    row.appendChild(buildSortBtn(col.key, sort, handlers));
-
-    const menuBtn = h('button', { class: 'colMenuBtn', type: 'button', title: 'Column options', 'aria-label': 'Column options' });
-    menuBtn.innerHTML =
-      '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>';
-    menuBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      openColMenu(menuBtn, col, groups, visibleColumns, handlers);
-    });
-    row.appendChild(menuBtn);
-
-    th.appendChild(row);
-  }
-
-  function showInput() {
-    th.innerHTML = '';
-    const input = h('input', { type: 'text', class: 'colHeaderInput' });
-    input.value = col.label;
-    th.appendChild(input);
-    input.focus();
-    input.select();
-
-    let settled = false;
-    const commit = () => {
-      if (settled) return;
-      settled = true;
-      const label = input.value.trim();
-      // A full table re-render follows a real rename and replaces this
-      // header anyway; reverting here only matters for the no-change case.
-      if (label && label !== col.label) handlers.onRenameColumn(col.key, label);
-      else showLabel();
-    };
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commit();
-      }
-      if (e.key === 'Escape') {
-        settled = true;
-        showLabel();
-      }
-    });
-    input.addEventListener('blur', commit);
-  }
-
-  showLabel();
-  return th;
-}
-
-// The "add a column" header: just a small "+" at the edge of the table (no
-// wide placeholder columns, no inline typing) - it creates an auto-named
-// column straight away, same as the "+" next to the tabs creates an
-// auto-named tab. Rename it afterward the same way as any other column.
-function buildAddColumnHeader(handlers) {
-  const th = h('th', { class: 'colAddCell' });
-  const btn = h('button', { class: 'colAddBtn', type: 'button', title: 'Add a column' }, ['+']);
-  btn.addEventListener('click', () => handlers.onAddColumn());
-  th.appendChild(btn);
-  return th;
-}
-
-/* ---------------- tabs (groups) ---------------- */
-
-// One tab button: click selects it, double-click renames it inline. Tinted
-// with its own color (a muted tint when inactive, a stronger one - via the
-// .active class in CSS - when it's the one being shown).
-function buildGroupTab(g, isActive, groups, handlers) {
-  const wrap = h('div', { class: 'groupTab' + (isActive ? ' active' : '') });
-  if (g.color) wrap.style.setProperty('--group-color', g.color);
-
-  function showLabel() {
-    wrap.innerHTML = '';
-    const row = h('div', { class: 'groupTabRow' });
-    const btn = h('button', { class: 'groupTabLabel', type: 'button' }, [g.name]);
-    btn.addEventListener('click', () => handlers.onSelectGroup(g.id));
-    row.appendChild(btn);
-
-    const menuBtn = h('button', { class: 'groupTabMenuBtn', type: 'button', title: 'Tab options', 'aria-label': 'Tab options' });
-    menuBtn.innerHTML =
-      '<svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg>';
-    menuBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      // Rename used to be a double-click on the label, but selecting a tab
-      // re-renders the whole tab bar (new elements), which broke the
-      // browser's double-click detection partway through - renaming now
-      // goes through this same menu instead, which doesn't have that race.
-      openTabMenu(menuBtn, g, groups, handlers, showInput);
-    });
-    row.appendChild(menuBtn);
-
-    wrap.appendChild(row);
-  }
-
-  function showInput() {
-    wrap.innerHTML = '';
-    const input = h('input', { type: 'text', class: 'groupTabInput' });
-    input.value = g.name;
-    wrap.appendChild(input);
-    input.focus();
-    input.select();
-
-    let settled = false;
-    const commit = () => {
-      if (settled) return;
-      settled = true;
-      const name = input.value.trim();
-      if (name && name !== g.name) handlers.onRenameGroup(g.id, name);
-      else showLabel();
-    };
-    input.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        commit();
-      }
-      if (e.key === 'Escape') {
-        settled = true;
-        showLabel();
-      }
-    });
-    input.addEventListener('blur', commit);
-  }
-
-  showLabel();
-  return wrap;
-}
-
-/* ---------------- columns layout (<colgroup>, table-layout:fixed) ---------------- */
-
-function buildColSpecs(fixedWidths, visibleColumns) {
-  const specs = [
-    { kind: 'star', width: STAR_COL_WIDTH },
-    { kind: 'company', width: fixedWidths.company || 150 },
-    { kind: 'role', width: fixedWidths.role || 160 },
-    { kind: 'link', width: fixedWidths.link || 170 },
-  ];
-  visibleColumns.forEach((c) => specs.push({ kind: 'dyn', key: c.key, width: c.width || DEFAULT_COL_WIDTH }));
-  // One trailing column, not two: the "+" lives directly above each row's
-  // own delete icon, instead of a separate always-blank column next to it.
-  specs.push({ kind: 'actions', width: ACTIONS_COL_WIDTH });
-  return specs;
-}
-
-function buildColgroup(specs) {
-  const cg = document.createElement('colgroup');
-  specs.forEach((spec) => {
-    const col = document.createElement('col');
-    col.style.width = spec.width + 'px';
-    cg.appendChild(col);
-  });
-  return cg;
 }
 
 /* ---------------- leftmost fixed column: chat-select checkbox ---------------- */
@@ -608,7 +415,7 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   const tbody = h('tbody');
 
   // Always one blank, directly-fillable row at the top - typing into it
-  // creates a real row (createRowFromDraft in app.js) and a fresh draft row
+  // creates a real row (createRowFromDraft in rowsAndColumns.js) and a fresh draft row
   // takes its place on the next render, so there's always somewhere to add
   // the next opportunity without an explicit "+ add row" step.
   const draft = buildRowTr({ id: DRAFT_ROW_ID }, visibleColumns, handlers, true, resizeCtx);
@@ -758,7 +565,7 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
 
   // The draft row keeps a fixed default height - there's no real row yet
   // for a custom height to live on, so it isn't resizable until it becomes
-  // one (see createRowFromDraft in app.js).
+  // one (see createRowFromDraft in rowsAndColumns.js).
   if (!isDraft) rowCells.forEach((td) => attachRowResize(td, tr, row.id, handlers));
 
   return { el: tr, roleCell: roleTd, linkCell: linkTd };
@@ -840,226 +647,6 @@ export function initCellEditor() {
     const editor = document.getElementById('cellEditor');
     if (editor.style.display === 'block' && !editor.contains(e.target)) {
       saveCellEditor();
-    }
-  });
-}
-
-/* ---------------- column header menu ---------------- */
-// Opens next to the "..." button, same positioning idea as the cell editor.
-// Its own buttons are wired once (initColMenu) and read which column/
-// handlers to act on off the menu element itself (menu._col/_handlers),
-// same convention openCellEditor/saveCellEditor use.
-function openColMenu(anchorEl, col, groups, visibleColumns, handlers) {
-  const menu = document.getElementById('colMenu');
-  const typeRow = document.getElementById('colMenuTypeRow');
-  const main = document.getElementById('colMenuMain');
-  const groupList = document.getElementById('colMenuGroupList');
-  typeRow.style.display = '';
-  main.style.display = '';
-  groupList.style.display = 'none';
-  groupList.innerHTML = '';
-
-  const type = col.type || 'text';
-  document.getElementById('colMenuTypeText').classList.toggle('active', type === 'text');
-  document.getElementById('colMenuTypeDate').classList.toggle('active', type === 'date');
-  document.getElementById('colMenuTypeNumber').classList.toggle('active', type === 'number');
-
-  const idxInGroup = visibleColumns.findIndex((c) => c.key === col.key);
-  document.getElementById('colMenuMoveLeft').disabled = idxInGroup <= 0;
-  document.getElementById('colMenuMoveRight').disabled = idxInGroup === -1 || idxInGroup >= visibleColumns.length - 1;
-
-  const otherGroups = groups.filter((g) => g.id !== col.group);
-  document.getElementById('colMenuMoveGroup').disabled = otherGroups.length === 0;
-  otherGroups.forEach((g) => {
-    const item = h('button', { class: 'colMenuItem', type: 'button' }, [g.name]);
-    item.addEventListener('click', () => {
-      handlers.onMoveColumnToGroup(col.key, g.id);
-      closeColMenu();
-    });
-    groupList.appendChild(item);
-  });
-
-  menu._col = col;
-  menu._handlers = handlers;
-
-  const rect = anchorEl.getBoundingClientRect();
-  menu.style.display = 'block';
-  let top = rect.bottom + 6;
-  let left = rect.left;
-  const maxLeft = window.innerWidth - 190;
-  if (left > maxLeft) left = Math.max(10, maxLeft);
-  const estHeight = 240; // a bit taller now that the menu also has the type row
-  if (top + estHeight > window.innerHeight) top = Math.max(10, rect.top - estHeight - 6);
-  menu.style.top = top + 'px';
-  menu.style.left = left + 'px';
-}
-
-function closeColMenu() {
-  const menu = document.getElementById('colMenu');
-  menu.style.display = 'none';
-  menu._col = null;
-  menu._handlers = null;
-}
-
-export function initColMenu() {
-  document.getElementById('colMenuMoveLeft').addEventListener('click', () => {
-    const menu = document.getElementById('colMenu');
-    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, -1);
-    closeColMenu();
-  });
-  document.getElementById('colMenuMoveRight').addEventListener('click', () => {
-    const menu = document.getElementById('colMenu');
-    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, 1);
-    closeColMenu();
-  });
-  document.getElementById('colMenuMoveGroup').addEventListener('click', () => {
-    document.getElementById('colMenuTypeRow').style.display = 'none';
-    document.getElementById('colMenuMain').style.display = 'none';
-    document.getElementById('colMenuGroupList').style.display = '';
-  });
-  ['Text', 'Date', 'Number'].forEach((label) => {
-    const type = label.toLowerCase();
-    document.getElementById('colMenuType' + label).addEventListener('click', () => {
-      const menu = document.getElementById('colMenu');
-      if (menu._col && menu._handlers) menu._handlers.onChangeColumnType(menu._col.key, type);
-      closeColMenu();
-    });
-  });
-  document.getElementById('colMenuDelete').addEventListener('click', () => {
-    const menu = document.getElementById('colMenu');
-    if (menu._col && menu._handlers) menu._handlers.onDeleteColumn(menu._col.key);
-    closeColMenu();
-  });
-  document.addEventListener('mousedown', (e) => {
-    const menu = document.getElementById('colMenu');
-    if (menu.style.display === 'block' && !menu.contains(e.target)) {
-      closeColMenu();
-    }
-  });
-}
-
-/* ---------------- cell right-click menu (copy) ---------------- */
-// One item today (Copy), positioned at the cursor rather than the cell
-// itself - a right-click can land anywhere in a wide cell, and following
-// the click point (like a native context menu) reads more naturally than
-// anchoring to the cell's own corner.
-function openCellContextMenu(e, val) {
-  const menu = document.getElementById('cellContextMenu');
-  const copyBtn = document.getElementById('cellContextMenuCopy');
-  copyBtn.textContent = 'Copy';
-  copyBtn.onclick = () => {
-    navigator.clipboard.writeText(val || '').then(
-      () => {
-        copyBtn.textContent = 'Copied!';
-        setTimeout(closeCellContextMenu, 500);
-      },
-      () => {
-        copyBtn.textContent = "Couldn't copy";
-        setTimeout(closeCellContextMenu, 900);
-      }
-    );
-  };
-
-  menu.style.display = 'block';
-  let top = e.clientY;
-  let left = e.clientX;
-  const maxLeft = window.innerWidth - 160;
-  const maxTop = window.innerHeight - 50;
-  if (left > maxLeft) left = Math.max(10, maxLeft);
-  if (top > maxTop) top = Math.max(10, maxTop);
-  menu.style.top = top + 'px';
-  menu.style.left = left + 'px';
-}
-
-function closeCellContextMenu() {
-  document.getElementById('cellContextMenu').style.display = 'none';
-}
-
-export function initCellContextMenu() {
-  document.addEventListener('mousedown', (e) => {
-    const menu = document.getElementById('cellContextMenu');
-    if (menu.style.display === 'block' && !menu.contains(e.target)) {
-      closeCellContextMenu();
-    }
-  });
-  // A right-click anywhere outside a cell (including on the menu's own
-  // backdrop) should close whatever copy menu is open, so the browser's
-  // own context menu can show there as usual next time. Right-clicking
-  // another cell needs no help here - its own handler (above) already
-  // repositions this same singleton menu, which replaces whatever was
-  // open; closing it again here first would just make it flash.
-  document.addEventListener('contextmenu', (e) => {
-    if (e.target.closest('.cell')) return;
-    const menu = document.getElementById('cellContextMenu');
-    if (menu.style.display === 'block') closeCellContextMenu();
-  });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeCellContextMenu();
-  });
-}
-
-/* ---------------- tab (group) menu ---------------- */
-// Same move-left/move-right/delete pattern as the column menu above, plus a
-// Rename entry. Rename used to be a double-click on the label, but selecting
-// a tab re-renders the whole tab bar (new elements), which broke the
-// browser's double-click detection partway through - renaming goes through
-// this menu instead (see buildGroupTab), which doesn't have that race.
-function openTabMenu(anchorEl, group, groups, handlers, startRename) {
-  const menu = document.getElementById('tabMenu');
-  const idx = groups.findIndex((g) => g.id === group.id);
-  document.getElementById('tabMenuMoveLeft').disabled = idx <= 0;
-  document.getElementById('tabMenuMoveRight').disabled = idx === -1 || idx >= groups.length - 1;
-
-  menu._group = group;
-  menu._handlers = handlers;
-  menu._startRename = startRename;
-
-  const rect = anchorEl.getBoundingClientRect();
-  menu.style.display = 'block';
-  let top = rect.bottom + 6;
-  let left = rect.left;
-  const maxLeft = window.innerWidth - 190;
-  if (left > maxLeft) left = Math.max(10, maxLeft);
-  const estHeight = 120;
-  if (top + estHeight > window.innerHeight) top = Math.max(10, rect.top - estHeight - 6);
-  menu.style.top = top + 'px';
-  menu.style.left = left + 'px';
-}
-
-function closeTabMenu() {
-  const menu = document.getElementById('tabMenu');
-  menu.style.display = 'none';
-  menu._group = null;
-  menu._handlers = null;
-  menu._startRename = null;
-}
-
-export function initTabMenu() {
-  document.getElementById('tabMenuRename').addEventListener('click', () => {
-    const menu = document.getElementById('tabMenu');
-    const startRename = menu._startRename;
-    closeTabMenu();
-    if (startRename) startRename();
-  });
-  document.getElementById('tabMenuMoveLeft').addEventListener('click', () => {
-    const menu = document.getElementById('tabMenu');
-    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, -1);
-    closeTabMenu();
-  });
-  document.getElementById('tabMenuMoveRight').addEventListener('click', () => {
-    const menu = document.getElementById('tabMenu');
-    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, 1);
-    closeTabMenu();
-  });
-  document.getElementById('tabMenuDelete').addEventListener('click', () => {
-    const menu = document.getElementById('tabMenu');
-    if (menu._group && menu._handlers) menu._handlers.onDeleteGroup(menu._group.id);
-    closeTabMenu();
-  });
-  document.addEventListener('mousedown', (e) => {
-    const menu = document.getElementById('tabMenu');
-    if (menu.style.display === 'block' && !menu.contains(e.target)) {
-      closeTabMenu();
     }
   });
 }

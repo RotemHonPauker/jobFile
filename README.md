@@ -52,16 +52,23 @@ pushing to `main`:
 ```
 index.html           Entry point - all static markup
 css/base.css          Design tokens (light/dark), resets, topbar/buttons
-css/table.css         The opportunities table, tabs, the inline cell editor
+css/table.css         The table body: layout, rows, cells, the inline cell editor, resize handles
+css/tableHeader.css   The tab bar and column headers
+css/tableMenus.css    The column / cell / tab menus
 css/chat.css          The floating chat panel(s)
 css/modals.css        Every modal overlay (add-opportunity, settings, confirm, API key, ...)
 css/review.css        The review/approve screen for table updates
-js/app.js             Central state and wiring - pulls in every other module
+js/app.js             Start-up and wiring: boot, sorting, rendering, settings, Excel import/export
+js/state.js           The shared in-memory state object
+js/rowsAndColumns.js  Rows (add, edit, star, hide, move, copy) and columns / tabs
+js/chat.js            Chat logic: open/close, send messages, "Update table", panel resize
 js/db.js              IndexedDB - rows (opportunities) only; chats are never persisted
 js/storage.js         localStorage - API key, column schema, tab/group schema, text direction, panel side
 js/gemini.js          Gemini API calls (chat with web search, and JSON extraction
                        for the table-update review screen)
-js/table.js            Renders the table, cell editing, column/tab management
+js/table.js            The table body: rows, cells, main render, resize handles, cell editor
+js/tableHeader.js      The tab bar, column headers and column widths
+js/tableMenus.js       The column, cell (right-click Copy) and tab menus
 js/chatPanel.js         The floating chat panel(s) - up to 2 at once, docked left or right
 js/reviewModal.js       The review/approve screen shown before a chat's findings
                        are written to the table
@@ -86,7 +93,7 @@ icons/                 PWA icons
   Every column belongs to exactly one group. "Update table from this chat"
   still considers every column, across every tab, regardless of which one is
   currently open.
-- A **chat** only exists in memory (`state.chats` in `js/app.js`) while its
+- A **chat** only exists in memory (`state.chats` in `js/state.js`) while its
   panel is open: a title, linked row ids (zero, one, or several - e.g. to
   compare roles), and a message history. It is never written to IndexedDB
   and never survives a page reload.
@@ -144,7 +151,7 @@ propose values, then opens a review screen:
 - Columns are free text. If you want a dropdown-style column (for example a
   fixed set of status values) later, that would live in `js/table.js` (cell
   rendering/editing) while the field itself stays a plain string in
-  `js/app.js`.
+  `js/rowsAndColumns.js`.
 - The table's and chat text's direction (left-to-right or right-to-left) is a
   user setting (Settings → Table & text direction), independent from the
   app's own UI strings, which are always in English.

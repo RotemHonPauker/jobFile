@@ -3,7 +3,7 @@
 // Local-only, single device - same pattern Fraza uses for its phrases store.
 // No server, no sync: this data lives only in this browser.
 //
-// Chats are intentionally NOT stored here (see js/app.js): a chat only ever
+// Chats are intentionally NOT stored here (see js/state.js): a chat only ever
 // lives in memory while its panel is open. What's worth keeping from a
 // conversation goes into a row's fields via "Update table from this chat" -
 // that's the one durable record of it.

@@ -1,9 +1,9 @@
-// The chat panel - a single chat at a time (see MAX_OPEN_PANELS in app.js),
+// The chat panel - a single chat at a time (see MAX_OPEN_PANELS in state.js),
 // filling the full-height column beside the table on whichever side the
 // user picked in Settings (the side itself, and the column's width, are
-// applied to #splitLayout/#panelsLayer in app.js, not here). Rendering
-// only - app.js owns the data and wires the handlers. Chats themselves are
-// never persisted (see js/app.js): this is just the live, in-memory view
+// applied to #splitLayout/#panelsLayer in chat.js, not here). Rendering
+// only - chat.js owns the data and wires the handlers. Chats themselves are
+// never persisted (see js/state.js): this is just the live, in-memory view
 // of whatever is open right now.
 
 import { h, rowLabel } from './utils.js';
@@ -52,7 +52,7 @@ function buildBrandHeader() {
 }
 
 // Shown instead of any chat panels when none are open - the column stays
-// reserved at its full width either way (see applyPanelWidth in app.js), so
+// reserved at its full width either way (see applyPanelWidth in chat.js), so
 // this is what fills it rather than leaving it blank.
 function buildEmptyState() {
   const wrap = h('div', { class: 'panelEmptyState' });
@@ -65,7 +65,7 @@ function buildEmptyState() {
 // No card title/avatar/close button: the column holds exactly one chat, so
 // the only header needed is which opportunities it's about. Each is a chip
 // (x removes it). Adding is done with the table's own checkboxes, which stay
-// in sync with this row (see toggleChatSelect in app.js).
+// in sync with this row (see toggleChatSelect in chat.js).
 function buildLinksRow(chat, rowsById, handlers) {
   const links = h('div', { class: 'chLinks' });
   const rows = (chat.linkedRowIds || []).map((id) => rowsById[id]).filter(Boolean);

@@ -1,0 +1,99 @@
+/* The table's small floating menus: the column header menu (also the base
+   look reused by the cell right-click "Copy" menu and the tab menu). */
+/* ---------- column header menu (opens the same way the cell editor does) ---------- */
+.colMenu{
+  min-width:170px;
+  padding:4px;
+}
+/* How this column sorts - text/date/number - as its own small row above the
+   4 action icons, with a divider so the two don't read as one group. */
+.colMenuTypeRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+  padding-bottom:4px;
+  margin-bottom:4px;
+  border-bottom:1px solid var(--border);
+}
+.colMenuTypeBtn{
+  flex:1 1 0;
+  height:30px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:6px;
+  font-size:12.5px;
+  font-weight:600;
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.colMenuTypeBtn:hover{
+  background:var(--surface-2);
+}
+.colMenuTypeBtn.active{
+  background:color-mix(in srgb, var(--accent) 16%, transparent);
+  color:var(--accent);
+}
+/* The main actions: icon buttons in a row, not a text list - "Move to
+   another tab" still opens a text list of tab names below (.colMenuList),
+   since icons alone couldn't name them. flex:1 (not 0 0 auto) so they share
+   the row's full width evenly instead of bunching to one side. */
+.colMenuMainRow{
+  display:flex;
+  align-items:center;
+  gap:2px;
+}
+.colMenuIconBtn{
+  flex:1 1 0;
+  height:34px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  background:transparent;
+  border-radius:7px;
+  color:var(--text);
+  cursor:pointer;
+}
+.colMenuIconBtn:hover{
+  background:var(--surface-2);
+}
+.colMenuIconBtn:disabled{
+  color:var(--text-dim);
+  cursor:default;
+  background:transparent;
+  opacity:.4;
+}
+.colMenuIconBtn.colMenuDelete{
+  color:var(--danger);
+}
+.colMenuIconBtn.colMenuDelete:hover{
+  background:color-mix(in srgb, var(--danger) 14%, transparent);
+}
+/* The "move to another tab" list of tab names, shown in place of the icon
+   row once that icon is clicked. */
+.colMenuList{
+  display:flex;
+  flex-direction:column;
+}
+.colMenuItem{
+  background:transparent;
+  border:none;
+  text-align:start;
+  padding:8px 10px;
+  border-radius:6px;
+  font-size:13px;
+  color:var(--text);
+  cursor:pointer;
+}
+.colMenuItem:hover{
+  background:var(--surface-2);
+}
+/* The cell right-click menu reuses .colMenu/.colMenuItem's look, just
+   narrower - it only ever holds one or two plain text items, not the
+   column menu's icon rows. */
+.cellContextMenu{
+  min-width:110px;
+}

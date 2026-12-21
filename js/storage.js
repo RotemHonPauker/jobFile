@@ -253,7 +253,7 @@ export function setPanelSide(side) {
 }
 
 // The chat panel column's width, dragged via the splitter between it and
-// the table (see initPanelResize in app.js) - independent of panel side.
+// the table (see initPanelResize in chat.js) - independent of panel side.
 export const DEFAULT_PANEL_WIDTH = 340;
 export const MIN_PANEL_WIDTH = 280;
 export const MAX_PANEL_WIDTH = 720;
