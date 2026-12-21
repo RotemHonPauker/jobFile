@@ -4,7 +4,7 @@
 
 import { clearRows, putAllRows } from './db.js';
 import { exportToExcel, readWorkbookFile, planImport, finalizeImport, countsByDestination, hasOverflow } from './exportImport.js';
-import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getFixedColWidths, getSort, DEFAULT_COLUMN_TYPE } from './storage.js';
+import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getFixedColWidths, getSort, getResume, DEFAULT_COLUMN_TYPE } from './storage.js';
 import { fmtErr } from './utils.js';
 import { renderTable, initCellEditor } from './table.js';
 import { initColMenu, initTabMenu, initCellContextMenu } from './tableMenus.js';
@@ -12,6 +12,7 @@ import { askConfirm, initConfirmModal, initApiKeyModal, openApiKeyModal } from '
 import { state } from './state.js';
 import { loadRows, tableHandlers } from './rowsAndColumns.js';
 import { initAutoFillSettings } from './autoFill.js';
+import { initResumeSettings, initPosting } from './resume.js';
 
 /* ---------------- sorting ---------------- */
 
@@ -296,6 +297,8 @@ async function boot() {
   initConfirmModal();
   initSettingsModal();
   initAutoFillSettings();
+  initPosting();
+
   initDataSettings();
   initApiKeyModal((key) => {
     state.apiKey = key;
@@ -310,6 +313,8 @@ async function boot() {
     ? state.groups[0].id
     : '';
   state.apiKey = getApiKey();
+  state.resume = getResume();
+  initResumeSettings(); // after the line above: it shows what was just loaded
   state.direction = getDirection();
   state.fixedColWidths = getFixedColWidths();
   state.sort = getSort();

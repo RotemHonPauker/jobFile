@@ -9,6 +9,7 @@ import { newId, rowLabel } from './utils.js';
 import { flashCellFor, DRAFT_ROW_ID } from './table.js';
 import { askConfirm } from './modals.js';
 import { openAutoFillSettings, runAutoFill, clearAutoMarks, touchAutoFilled, acceptSuggestion, discardSuggestion, acceptAllSuggestions } from './autoFill.js';
+import { openPosting, openResume } from './resume.js';
 import { state } from './state.js';
 import { sortedRows, renderTableOnly, renderAll, openSettingsModal } from './app.js';
 
@@ -179,6 +180,7 @@ async function copyRowAsText(row) {
       return (ga === -1 ? 1e9 : ga) - (gb === -1 ? 1e9 : gb) || a.i - b.i;
     });
   dynamic.forEach(({ c }) => add(c.label, row.fields && row.fields[c.key]));
+  add('Job posting', row.posting && row.posting.text);
   try {
     await navigator.clipboard.writeText(lines.join('\n\n'));
     return true;
@@ -212,7 +214,9 @@ export const tableHandlers = {
   onToggleRowHidden: toggleRowHidden,
   onOpenSettings: openSettingsModal,
   onOpenAutoFillSettings: openAutoFillSettings,
+  onOpenResume: openResume,
   onAutoFillRow: runAutoFill,
+  onOpenPosting: openPosting,
   autoFillBusyRowId: () => state.autoFillRowId,
   onTouchAutoFilled: touchAutoFilled,
   onAcceptSuggestion: acceptSuggestion,
@@ -390,14 +394,27 @@ function persistColumns() {
 
 // Auto-fill settings of one column (see autoFill.js): `autoFillPrompt`
 // is the guidelines text, `autoFill` whether the column takes part. A column
-// can't take part without a prompt. Saved to storage only - nothing on screen
-// depends on these yet, so no re-render.
-export function setColumnAutoFill(key, { prompt, enabled }) {
+// can't take part without a prompt. Three more flags say what the column
+// works from: `usesPosting` / `usesResume` (the row's job posting and the
+// person's resume are added to the auto-fill request for this column) and
+// `guidesTailoring` (the cell's text steers resume tailoring). Any field left
+// out of `patch` stays as it is. Saved to storage only - nothing on screen
+// depends on these, so no re-render.
+export function setColumnAutoFill(key, patch) {
   const idx = state.columns.findIndex((c) => c.key === key);
   if (idx === -1) return;
-  const text = String(prompt == null ? state.columns[idx].autoFillPrompt || '' : prompt);
-  const on = enabled == null ? !!state.columns[idx].autoFill : !!enabled;
-  state.columns[idx] = { ...state.columns[idx], autoFillPrompt: text, autoFill: on && text.trim().length > 0 };
+  const cur = state.columns[idx];
+  const text = String(patch.prompt == null ? cur.autoFillPrompt || '' : patch.prompt);
+  const on = patch.enabled == null ? !!cur.autoFill : !!patch.enabled;
+  const flag = (name) => (patch[name] == null ? !!cur[name] : !!patch[name]);
+  state.columns[idx] = {
+    ...cur,
+    autoFillPrompt: text,
+    autoFill: on && text.trim().length > 0,
+    usesPosting: flag('usesPosting'),
+    usesResume: flag('usesResume'),
+    guidesTailoring: flag('guidesTailoring'),
+  };
   saveColumns(state.columns);
 }
 

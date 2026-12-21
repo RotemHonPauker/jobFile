@@ -29,25 +29,89 @@ export function buildColumnPromptRequest({ columnName, tabName, draft }) {
   return intro + task + rules;
 }
 
-// The auto-fill request for ONE row. The model gets only the company and the
-// role (never a link) and the guidelines of every switched-on column.
-// columns: [{ key, label, prompt }].
-export function buildAutoFillPrompt({ company, role, columns }) {
+// The auto-fill request for ONE row. Besides the company and the role (never
+// a link), the model may get the job posting and the person's resume - but
+// only when at least one switched-on column is marked as using them, so the
+// long texts are not paid for otherwise. columns: [{ key, label, prompt,
+// uses: ['job posting' | 'resume', ...] }]; posting/resume: text or ''.
+export function buildAutoFillPrompt({ company, role, columns, posting, resume }) {
   const list = columns
-    .map((c) => '- key "' + c.key + '" (column "' + c.label + '"): ' + c.prompt.replace(/\s+/g, ' ').trim())
+    .map((c) => {
+      const uses = c.uses && c.uses.length ? ' [use the ' + c.uses.join(' and the ') + ' below for this column]' : '';
+      return '- key "' + c.key + '" (column "' + c.label + '")' + uses + ': ' + c.prompt.replace(/\s+/g, ' ').trim();
+    })
     .join('\n');
+  const materials =
+    (posting ? '\n--- Job posting ---\n' + posting + '\n--- end of job posting ---\n' : '') +
+    (resume ? '\n--- The candidate\'s resume ---\n' + resume + '\n--- end of resume ---\n' : '');
   return (
-    'You fill in one row of a job-search tracking table. All you know about the row is the company and the role:\n' +
+    'You fill in one row of a job-search tracking table. The row is about this opportunity:\n' +
     'Company: ' + company + '\n' +
-    'Role: ' + role + '\n\n' +
-    'Search the web for the information, and fill in each column below, following that column\'s own guidelines:\n' +
+    'Role: ' + role + '\n' +
+    materials + '\n' +
+    'Fill in each column below, following that column\'s own guidelines. You may search the web:\n' +
     list + '\n\n' +
     'Rules:\n' +
-    '- Only write what you found in reliable sources. When you are not sure, or cannot find it, or the company name could ' +
-    'mean several different companies, use an empty string for that column. Never guess or invent.\n' +
-    '- Never open or follow links; work from search results only.\n' +
+    '- Only write what you found in reliable sources, or what the text above says. When you are not sure, or cannot find it, ' +
+    'or the company name could mean several different companies, use an empty string for that column. Never guess or invent.\n' +
+    '- Anything you say about the candidate must come from the resume text above. Never credit the candidate with ' +
+    'experience, skills or achievements that are not written there.\n' +
+    '- Never open or follow links; work from search results and the text above only.\n' +
     '- Keep each value short, in plain text.\n\n' +
     'Reply with one JSON object and nothing else, in the shape {"values": {"<key>": "<text>"}}, ' +
     'with every key listed above (an empty string where there is nothing reliable).'
+  );
+}
+
+// Asks the model to read an uploaded resume file (PDF) and give back its text,
+// nothing else. Used once at upload; the text is then kept and edited as plain
+// text, so layout is dropped on purpose.
+export const RESUME_EXTRACT_PROMPT =
+  'Extract the full text of this resume as plain text. Keep every word, number and date exactly as written, ' +
+  'in the original language and the original order. Keep section headings on their own lines and write list items ' +
+  'as lines starting with "- ". Drop only page numbers, repeated headers and footers, and purely decorative characters. ' +
+  'Do not summarize, translate, correct, reorder or add anything. Reply with the resume text only, with no commentary.\n\n';
+
+// Asks for a gently tailored version of the resume for one posting. The whole
+// text comes back (the app compares it with the original in code), so the
+// rules are about staying truthful and keeping the structure. notes: [{label,
+// value}] from columns marked as guiding the tailoring.
+export function buildTailorPrompt({ resume, posting, notes, company, role }) {
+  const guide = notes && notes.length ? '\nNotes on what to emphasize for this job:\n' + notes.map((n) => '- ' + n.label + ': ' + n.value.replace(/\s+/g, ' ')).join('\n') + '\n' : '';
+  return (
+    'You help a candidate adjust her resume gently for one specific job (' + (role || 'role') + ' at ' + (company || 'a company') + '). ' +
+    'She will copy your changes by hand into her own formatted file, so keep the changes few and easy to spot.\n\n' +
+    'Rules:\n' +
+    '- Use ONLY facts that are already in the resume. Never add experience, employers, titles, skills, tools, numbers, dates, ' +
+    'education or achievements that are not written there, even if the posting asks for them.\n' +
+    '- You may: reword a line so it speaks the posting\'s own terms where that is true of the candidate, move more relevant ' +
+    'points higher inside their section, make a relevant achievement more prominent, and trim wording that is irrelevant to this job.\n' +
+    '- Keep the same sections, order of sections, job titles, employers, dates and every number exactly as they are.\n' +
+    '- Keep the resume\'s language and its plain-text layout (headings on their own lines, list items as lines starting with "- ").\n' +
+    '- If nothing needs to change, return the resume unchanged.\n' +
+    '- Reply with the full resume text only - no introduction, no comments, no code block.\n' +
+    guide + '\n' +
+    '--- Job posting ---\n' + posting + '\n--- end of job posting ---\n\n' +
+    '--- Resume ---\n' + resume + '\n--- end of resume ---'
+  );
+}
+
+// Puts a pasted job posting into one fixed layout, so every posting reads the
+// same way and later features (fit, tailoring) can rely on it.
+export function buildPostingPrompt(raw) {
+  return (
+    'Below is a job posting, copy-pasted from a web page, so it may contain clutter. ' +
+    'Reorganize it into plain text with exactly these sections, in this order, each heading on its own line:\n' +
+    'Role summary\nResponsibilities\nRequirements\nNice to have\nAbout the company\nOther details\n\n' +
+    'Rules:\n' +
+    '- Keep every substantive fact: duties, skills, years of experience, tools, location, work model, salary, ' +
+    'hiring process, company description. Put anything that fits no section under "Other details".\n' +
+    '- Remove only clutter: navigation text, buttons, repeated lines, cookie and equal-opportunity boilerplate, ' +
+    'and unrelated job suggestions.\n' +
+    '- Never add, guess or infer anything that is not written in the posting. Leave out a section that has no content.\n' +
+    '- Write bullet points as lines starting with "- ", one point each. Keep each point close to the original wording.\n' +
+    '- Keep the posting\'s own language; the section headings stay in English.\n' +
+    '- Reply with the reorganized text only - no introduction, no comments, no code block.\n\n' +
+    'Job posting:\n' + raw
   );
 }

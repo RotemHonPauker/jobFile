@@ -81,8 +81,10 @@ function buildColumnItem(col, group) {
   // there is nothing yet. Clicking it opens/closes the editor.
   const preview = h('button', { class: 'autoFillPreview', type: 'button', 'aria-expanded': 'false' });
   const previewText = h('span', { class: 'autoFillPreviewText' });
+  const tags = h('span', { class: 'autoFillTags' });
   const chevron = h('span', { class: 'autoFillChevron', text: '\u25be' });
   preview.appendChild(previewText);
+  preview.appendChild(tags);
   preview.appendChild(chevron);
   item.appendChild(preview);
 
@@ -97,6 +99,25 @@ function buildColumnItem(col, group) {
   area.value = col.autoFillPrompt || '';
   item.appendChild(area);
 
+  // What this column works from (shown only when the row is open; the closed
+  // row shows the chosen ones as small tags).
+  const flagBox = h('div', { class: 'autoFillFlags' });
+  const flagDefs = [
+    ['usesPosting', 'Uses the job posting', 'posting'],
+    ['usesResume', 'Uses my resume', 'resume'],
+  ];
+  const flagChecks = {};
+  flagDefs.forEach(([name, label]) => {
+    const lab = h('label', { class: 'autoFillFlag' });
+    const cb = h('input', { type: 'checkbox' });
+    cb.checked = !!col[name];
+    lab.appendChild(cb);
+    lab.appendChild(document.createTextNode(label));
+    flagBox.appendChild(lab);
+    flagChecks[name] = cb;
+  });
+  item.appendChild(flagBox);
+
   const msg = h('div', { class: 'autoFillItemMsg' });
   item.appendChild(msg);
 
@@ -110,6 +131,10 @@ function buildColumnItem(col, group) {
     previewText.textContent = has ? text.replace(/\s+/g, ' ') : 'No guidelines yet';
     item.classList.toggle('empty', !has);
     item.classList.toggle('on', check.checked);
+    tags.innerHTML = '';
+    flagDefs.forEach(([name, , tag]) => {
+      if (flagChecks[name].checked) tags.appendChild(h('span', { class: 'autoFillTag', text: tag }));
+    });
   }
   sync();
 
@@ -123,7 +148,12 @@ function buildColumnItem(col, group) {
   let timer = null;
   function save() {
     clearTimeout(timer);
-    setColumnAutoFill(col.key, { prompt: area.value, enabled: check.checked });
+    setColumnAutoFill(col.key, {
+      prompt: area.value,
+      enabled: check.checked,
+      usesPosting: flagChecks.usesPosting.checked,
+      usesResume: flagChecks.usesResume.checked,
+    });
   }
 
   area.addEventListener('input', () => {
@@ -136,6 +166,12 @@ function buildColumnItem(col, group) {
     sync();
     save();
   });
+  Object.values(flagChecks).forEach((cb) =>
+    cb.addEventListener('change', () => {
+      sync();
+      save();
+    })
+  );
 
   genBtn.addEventListener('click', async () => {
     if (!state.apiKey) {
@@ -207,18 +243,39 @@ export async function runAutoFill(row) {
     showToast('Auto-fill needs both a company and a role in this row.');
     return;
   }
-  const columns = state.columns
-    .filter((c) => c.autoFill && (c.autoFillPrompt || '').trim())
-    .map((c) => ({ key: c.key, label: c.label, prompt: c.autoFillPrompt }));
-  if (columns.length === 0) {
+  const switchedOn = state.columns.filter((c) => c.autoFill && (c.autoFillPrompt || '').trim());
+  if (switchedOn.length === 0) {
     showToast('No columns are switched on for auto-fill. Open the auto-fill settings (✨) to choose some.');
     return;
   }
+  // A column that works from the job posting or the resume can only be filled
+  // when that text exists; the others go ahead without it.
+  const postingText = row.posting && row.posting.text ? row.posting.text.trim() : '';
+  const resumeText = state.resume.text.trim();
+  const skipped = [];
+  const columns = [];
+  for (const c of switchedOn) {
+    const uses = [];
+    if (c.usesPosting) uses.push('job posting');
+    if (c.usesResume) uses.push('resume');
+    const missing = [];
+    if (c.usesPosting && !postingText) missing.push('a job posting');
+    if (c.usesResume && !resumeText) missing.push('your resume');
+    if (missing.length) skipped.push(c.label + ' (needs ' + missing.join(' and ') + ')');
+    else columns.push({ key: c.key, label: c.label, prompt: c.autoFillPrompt, uses });
+  }
+  if (columns.length === 0) {
+    showToast('Nothing to fill: ' + skipped.join(', ') + '.');
+    return;
+  }
+  // The long texts go into the request only when a column in it needs them.
+  const sendPosting = columns.some((c) => c.uses.includes('job posting')) ? postingText : '';
+  const sendResume = columns.some((c) => c.uses.includes('resume')) ? resumeText : '';
 
   state.autoFillRowId = row.id;
   renderTableOnly();
   try {
-    const answer = await searchJson(state.apiKey, buildAutoFillPrompt({ company, role, columns }));
+    const answer = await searchJson(state.apiKey, buildAutoFillPrompt({ company, role, columns, posting: sendPosting, resume: sendResume }));
     const values = answer && typeof answer.values === 'object' && answer.values ? answer.values : null;
     if (!values) {
       showToast('Gemini\'s answer could not be read. Try again.');
@@ -248,8 +305,9 @@ export async function runAutoFill(row) {
       }
     }
     await putRow(live);
-    if (!filled && !suggested) showToast('Nothing new and reliable was found for this row.');
-    else showToast(['Filled ' + filled + ' cell' + (filled === 1 ? '' : 's'), suggested ? suggested + ' suggestion' + (suggested === 1 ? '' : 's') + ' waiting for your review' : ''].filter(Boolean).join(' · '));
+    const skippedNote = skipped.length ? 'Skipped: ' + skipped.join(', ') : '';
+    if (!filled && !suggested) showToast(['Nothing new and reliable was found for this row.', skippedNote].filter(Boolean).join(' '), skipped.length ? 8000 : undefined);
+    else showToast(['Filled ' + filled + ' cell' + (filled === 1 ? '' : 's'), suggested ? suggested + ' suggestion' + (suggested === 1 ? '' : 's') + ' waiting for your review' : '', skippedNote].filter(Boolean).join(' · '), skipped.length ? 8000 : undefined);
   } catch (err) {
     showToast(fmtErr(err));
   } finally {

@@ -9,6 +9,7 @@ const LS_ACTIVE_GROUP = 'jobfile.activeGroup';
 const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl'
 const LS_FIXED_WIDTHS = 'jobfile.fixedColWidths';
 const LS_SORT = 'jobfile.sort';
+const LS_RESUME = 'jobfile.resume'; // { text, fileName, updatedAt }
 
 // How many columns a single tab/group may hold, enforced in the UI.
 export const MAX_COLUMNS_PER_GROUP = 7;
@@ -233,5 +234,31 @@ export function setDirection(dir) {
     localStorage.setItem(LS_DIRECTION, dir === 'rtl' ? 'rtl' : 'ltr');
   } catch {
     /* ignore */
+  }
+}
+
+// The person's resume as plain text - the permanent base the app works from
+// (tailoring, auto-fill columns that use it). Changes only when they upload a
+// new file or edit the text in Settings.
+export function getResume() {
+  try {
+    const raw = localStorage.getItem(LS_RESUME);
+    if (!raw) return { text: '', fileName: '', updatedAt: 0 };
+    const r = JSON.parse(raw);
+    return {
+      text: typeof r.text === 'string' ? r.text : '',
+      fileName: typeof r.fileName === 'string' ? r.fileName : '',
+      updatedAt: Number(r.updatedAt) || 0,
+    };
+  } catch {
+    return { text: '', fileName: '', updatedAt: 0 };
+  }
+}
+
+export function saveResume(resume) {
+  try {
+    localStorage.setItem(LS_RESUME, JSON.stringify(resume));
+  } catch {
+    /* storage full or blocked - nothing sensible to do */
   }
 }

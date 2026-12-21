@@ -55,6 +55,25 @@ export async function generateText(apiKey, prompt) {
   return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
 }
 
+// Sends a file (as base64) together with an instruction and returns the
+// reply text - used to turn a PDF resume into plain text. No web search.
+export async function readFileAsText(apiKey, prompt, mimeType, base64) {
+  const res = await fetch(API_BASE + MODEL + ':generateContent?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ inline_data: { mime_type: mimeType, data: base64 } }, { text: prompt }] }],
+    }),
+  });
+  if (!res.ok) {
+    const bodyText = await res.text().catch(() => '');
+    throw apiError(res.status, bodyText);
+  }
+  const data = await res.json();
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
+}
+
 // Web-grounded answer that is expected to be one JSON object. Grounded
 // search and JSON mode can't be combined in one request, so the JSON is asked
 // for in the prompt and cut out of the reply text. Returns the parsed object,

@@ -19,6 +19,7 @@ import { DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, MIN_ROW_HEIGHT } from './storage
 import { buildFixedHeaderLabel, buildColumnHeader, buildAddColumnHeader, buildGroupTab, buildColSpecs, buildColgroup } from './tableHeader.js';
 import { openCellContextMenu } from './tableMenus.js';
 import { openSuggestionPopup } from './autoFill.js';
+import { hasPosting, hasTailoring } from './resume.js';
 
 let activeEditCell = null; // {rowId, colKey}
 
@@ -29,8 +30,14 @@ export const ACTIONS_COL_WIDTH = 84; // two buttons wide - see buildActionsCell
 // whether that row is currently hidden.
 const EYE_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+// A page with a person on it - the resume.
+const RESUME_ICON_SVG =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><circle cx="11.5" cy="12.5" r="1.8"></circle><path d="M8.6 18c.3-1.6 1.4-2.5 2.9-2.5s2.6.9 2.9 2.5"></path></svg>';
+
 const AUTOFILL_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
+const POSTING_ICON_SVG =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><path d="M9 13h6M9 17h6"></path></svg>';
 const COPY_ICON_SVG =
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>';
 const CHECK_ICON_SVG =
@@ -204,7 +211,11 @@ function buildMoveCell(row, handlers, isDraft) {
   if (isDraft) return td; // nothing to move until the row is real
   const box = h('div', { class: 'rowSelectBox' });
   box.appendChild(buildMoveArrows(row, handlers));
-  box.appendChild(buildAutoFillButton(row, handlers));
+  // The two row tools, stacked: auto-fill above, job posting below.
+  const tools = h('div', { class: 'rowToolsCol' });
+  tools.appendChild(buildAutoFillButton(row, handlers));
+  tools.appendChild(buildPostingButton(row, handlers));
+  box.appendChild(tools);
   td.appendChild(box);
   return td;
 }
@@ -232,6 +243,26 @@ function buildAutoFillButton(row, handlers) {
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     handlers.onAutoFillRow(row);
+  });
+  return btn;
+}
+
+// Opens the job-posting window for this row. A blue dot means a posting is
+// saved; a green dot below it means the resume was already tailored for it.
+function buildPostingButton(row, handlers) {
+  const has = hasPosting(row);
+  const tailored = hasTailoring(row);
+  const label = has ? (tailored ? 'Job posting (saved) - resume tailored' : 'Job posting (saved)') : 'Add the job posting';
+  const btn = h('button', {
+    class: 'rowPostingBtn' + (has ? ' has' : '') + (tailored ? ' tailored' : ''),
+    type: 'button',
+    title: label,
+    'aria-label': label,
+  });
+  btn.innerHTML = POSTING_ICON_SVG;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onOpenPosting(row);
   });
   return btn;
 }
@@ -379,6 +410,10 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
   autoFillBtn.addEventListener('click', () => handlers.onOpenAutoFillSettings());
   tabs.appendChild(autoFillBtn);
+  const resumeBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'resumeBtn', title: 'My resume', 'aria-label': 'My resume' });
+  resumeBtn.innerHTML = RESUME_ICON_SVG;
+  resumeBtn.addEventListener('click', () => handlers.onOpenResume());
+  tabs.appendChild(resumeBtn);
   groups.forEach((g) => tabs.appendChild(buildGroupTab(g, g.id === activeGroupId, groups, handlers)));
   const addTabBtn = h('button', { class: 'groupTabAdd', type: 'button', title: 'Add tab' }, ['+']);
   addTabBtn.addEventListener('click', () => handlers.onAddGroup());

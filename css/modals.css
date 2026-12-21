@@ -255,3 +255,30 @@
   padding:10px;
   text-align:center;
 }
+
+/* ---------- Settings: my resume ---------- */
+.resumeStatus{
+  min-height:18px;
+  margin:8px 0 6px;
+  font-size:12.5px;
+  color:var(--text-dim);
+}
+.resumeStatus.error{
+  color:var(--danger);
+}
+.resumeText{
+  width:100%;
+  box-sizing:border-box;
+  padding:8px 10px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:13px;
+  line-height:1.45;
+  resize:vertical;
+}
+.resumeText:focus{
+  outline:2px solid var(--accent);
+  border-color:var(--accent);
+}

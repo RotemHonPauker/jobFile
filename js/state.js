@@ -10,6 +10,7 @@ export const state = {
   groups: DEFAULT_GROUPS.slice(), // tabs the columns are organized into
   activeGroup: DEFAULT_GROUPS[0].id,
   apiKey: '',
+  resume: { text: '', fileName: '', updatedAt: 0 }, // see getResume in storage.js
   direction: 'ltr',
   fixedColWidths: { star: 36, company: 150, role: 160 },
   // One sort for the whole table (see sortedRows in app.js), independent of

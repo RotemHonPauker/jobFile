@@ -94,6 +94,42 @@
   text-overflow:ellipsis;
   white-space:nowrap;
 }
+.autoFillTags{
+  flex:0 0 auto;
+  display:flex;
+  gap:4px;
+}
+.autoFillTag{
+  padding:1px 7px;
+  border-radius:999px;
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+  color:var(--accent);
+  font-size:11px;
+  font-style:normal;
+  font-weight:600;
+}
+.autoFillFlags{
+  display:none;
+  grid-column:1 / -1;
+  flex-wrap:wrap;
+  gap:6px 18px;
+}
+.autoFillItem.open .autoFillFlags{
+  display:flex;
+}
+.autoFillFlag{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  color:var(--text);
+  cursor:pointer;
+}
+.autoFillFlag input{
+  width:15px;
+  height:15px;
+  accent-color:var(--accent);
+}
 .autoFillChevron{
   flex:0 0 auto;
   color:var(--text-dim);
@@ -145,6 +181,13 @@
 
 /* ---------- the per-row auto-fill button (leftmost column) ---------- */
 .rowSelectBox{
+  gap:2px;
+}
+/* The two row tools (auto-fill, job posting) stacked in one narrow column,
+   like the 2x2 grid of the actions cell: 2 x 28px + 2px gap = 58px. */
+.rowToolsCol{
+  display:flex;
+  flex-direction:column;
   gap:2px;
 }
 .rowAutoFillBtn{
@@ -286,4 +329,247 @@
 .toast.show{
   opacity:1;
   transform:translate(-50%, 0);
+}
+
+/* ---------- the per-row job posting button ---------- */
+.rowPostingBtn{
+  position:relative;
+  width:28px;
+  height:28px;
+  padding:0;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  border:none;
+  border-radius:8px;
+  background:transparent;
+  color:var(--text-dim);
+  cursor:pointer;
+}
+.rowPostingBtn:hover{
+  background:var(--surface-2);
+  color:var(--text);
+}
+.rowPostingBtn.has{
+  color:var(--accent);
+}
+.rowPostingBtn.has::after{
+  content:'';
+  position:absolute;
+  top:3px;
+  inset-inline-end:3px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:var(--accent);
+  box-shadow:0 0 0 2px var(--surface);
+}
+.rowPostingBtn.tailored::before{
+  content:'';
+  position:absolute;
+  bottom:3px;
+  inset-inline-end:3px;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#2e9e5b;
+  box-shadow:0 0 0 2px var(--surface);
+}
+
+/* ---------- job posting window ---------- */
+.postingCard{
+  max-width:1160px;
+  width:94vw;
+}
+.postingCols{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:18px;
+}
+.postingCol{
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+}
+.postingColLabel{
+  margin:0 0 6px;
+  font-size:12px;
+  font-weight:600;
+  letter-spacing:.02em;
+  color:var(--text-dim);
+}
+.postingColActions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  justify-content:flex-start;
+}
+.postingText{
+  width:100%;
+  height:420px;
+  box-sizing:border-box;
+  padding:10px 12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  color:var(--text);
+  font-size:13.5px;
+  line-height:1.5;
+  resize:none;
+}
+.postingText:focus{
+  outline:2px solid var(--accent);
+  border-color:var(--accent);
+}
+.postingStatus{
+  min-height:18px;
+  margin:8px 0 4px;
+  font-size:12.5px;
+  color:var(--text-dim);
+}
+.postingStatus.error{
+  color:var(--danger);
+}
+
+/* ---------- resume tailoring pane (right half of the posting window) ---------- */
+.tailorBody{
+  height:420px;
+  box-sizing:border-box;
+  overflow-y:auto;
+  padding:14px 16px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
+  font-size:13.5px;
+  line-height:1.6;
+  color:var(--text);
+}
+.tailorBody.empty{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:12px;
+  border-style:dashed;
+  text-align:center;
+}
+.tailorHint{
+  max-width:260px;
+  font-size:12.5px;
+  color:var(--text-dim);
+}
+.tailorLine.blank{
+  height:0.8em;
+}
+.tailorSeg{
+  text-decoration:none;
+  border-radius:3px;
+  padding:0 2px;
+}
+.tailorSeg.ins{
+  background:color-mix(in srgb, #2e9e5b 24%, transparent);
+  color:inherit;
+}
+.tailorSeg.del{
+  background:color-mix(in srgb, var(--danger) 16%, transparent);
+  color:var(--danger);
+  text-decoration:line-through;
+}
+.tailorNotes{
+  margin:0 0 10px;
+  padding:8px 12px;
+  border-radius:8px;
+  border:1px solid color-mix(in srgb, #d9a441 60%, transparent);
+  background:color-mix(in srgb, #d9a441 14%, transparent);
+  font-size:12.5px;
+  color:var(--text);
+}
+
+/* "Guided by" line above the tailoring pane, and the Settings list behind it */
+.tailorGuideLine{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:6px;
+  min-height:24px;
+  margin:0 0 6px;
+  font-size:12.5px;
+  color:var(--text-dim);
+}
+.tailorGuideChip{
+  padding:1px 8px;
+  border-radius:999px;
+  background:color-mix(in srgb, var(--accent) 14%, transparent);
+  color:var(--accent);
+  font-weight:600;
+}
+.tailorGuideChip.empty{
+  background:var(--surface-2);
+  color:var(--text-dim);
+  font-weight:400;
+}
+.tailorGuideNone{
+  font-style:italic;
+}
+.tailorGuideLink{
+  margin-inline-start:auto;
+  padding:0;
+  border:none;
+  background:none;
+  color:var(--accent);
+  font-size:12.5px;
+  cursor:pointer;
+}
+.tailorGuideLink:hover{
+  text-decoration:underline;
+}
+.tailorGuideTitle{
+  margin:16px 0 2px;
+  font-size:13px;
+  font-weight:600;
+  color:var(--text);
+}
+.tailorGuideList{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px 18px;
+}
+.tailorGuideItem{
+  display:flex;
+  align-items:center;
+  gap:6px;
+  font-size:13px;
+  color:var(--text);
+  cursor:pointer;
+}
+.tailorGuideItem input{
+  width:15px;
+  height:15px;
+  accent-color:var(--accent);
+}
+
+/* "My resume" window */
+.resumeCard{
+  max-width:680px;
+}
+.tailorGuideRow{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  margin:6px 0 4px;
+}
+.tailorGuideChips{
+  display:flex;
+  flex-wrap:wrap;
+  gap:6px;
+  font-size:12.5px;
+  color:var(--text-dim);
+}
+.tailorGuideList{
+  margin-top:8px;
+  padding:10px 12px;
+  border:1px solid var(--border);
+  border-radius:9px;
+  background:var(--surface);
 }

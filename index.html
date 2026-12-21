@@ -186,6 +186,68 @@
   </div>
 </div>
 
+<!-- My resume: the base text for all resume features, and which columns
+     guide tailoring - see js/resume.js. -->
+<div class="modalOverlay" id="resumeModal">
+  <div class="modalCard resumeCard">
+    <h2>My resume</h2>
+    <p class="settingsHint">The permanent base for resume-based features. Upload a PDF (Gemini turns it into plain text) or a text file, or paste the text yourself. You can correct the text below - it saves as you type.</p>
+    <div class="dataActions">
+      <button class="btn" id="resumeUploadBtn" type="button">Upload resume</button>
+      <button class="btn" id="resumeClearBtn" type="button">Clear</button>
+      <input type="file" id="resumeFileInput" accept=".pdf,.txt,.md,application/pdf,text/plain" style="display:none;">
+    </div>
+    <div class="resumeStatus" id="resumeStatus"></div>
+    <textarea dir="auto" class="resumeText" id="resumeText" rows="12" placeholder="No resume yet. Upload a file, or paste the text here."></textarea>
+
+    <div class="tailorGuideTitle">Columns that guide resume tailoring</div>
+    <p class="settingsHint">When you tailor your resume for a job, the text in these columns (for example "what to emphasize") is passed to Gemini as guidance. Set once - it applies to every row.</p>
+    <div class="tailorGuideRow">
+      <div class="tailorGuideChips" id="tailorGuideChips"></div>
+      <button class="btn" id="tailorGuideToggle" type="button">Choose columns</button>
+    </div>
+    <div class="tailorGuideList" id="tailorGuideList" style="display:none;"></div>
+
+    <div class="modalActions">
+      <button class="btn btn-primary" id="resumeClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- The job posting of one opportunity (left) and the resume tailoring for
+     it (right) - see js/resume.js. -->
+<div class="modalOverlay" id="postingModal">
+  <div class="modalCard postingCard">
+    <h2 id="postingTitle">Job posting</h2>
+    <div class="postingCols">
+      <div class="postingCol">
+        <div class="postingColLabel">Job posting</div>
+        <textarea dir="auto" class="postingText" id="postingText" placeholder="Paste the job posting here."></textarea>
+        <div class="postingStatus" id="postingStatus"></div>
+        <div class="postingColActions">
+          <button class="btn" id="postingClearBtn" type="button">Clear</button>
+          <button class="btn" id="postingUndoBtn" type="button" style="display:none;">Undo</button>
+          <button class="btn" id="postingOrganizeBtn" type="button">Organize</button>
+        </div>
+      </div>
+      <div class="postingCol">
+        <div class="postingColLabel">Tailored resume</div>
+        <div class="tailorGuideLine" id="tailorGuideLine"></div>
+        <div class="tailorBody empty" id="tailorBody"></div>
+        <div class="tailorNotes" id="tailorNotes" style="display:none;"></div>
+        <div class="postingStatus" id="tailorStatus"></div>
+        <div class="postingColActions" id="tailorTools" style="display:none;">
+          <button class="btn" id="tailorRedoBtn" type="button">Redo</button>
+          <button class="btn" id="tailorCopyBtn" type="button">Copy tailored text</button>
+        </div>
+      </div>
+    </div>
+    <div class="modalActions">
+      <button class="btn btn-primary" id="postingClose" type="button">Close</button>
+    </div>
+  </div>
+</div>
+
 <!-- Auto-fill settings: every column, grouped by tab, with a switch and the
      guidelines prompt used to fill it - built in js/autoFill.js. -->
 <div class="modalOverlay" id="autoFillModal">

@@ -68,6 +68,7 @@ js/storage.js         localStorage - API key, column schema, tab/group schema, t
 js/gemini.js          Gemini API calls
 js/prompts.js         Every instruction text sent to Gemini
 js/autoFill.js        Auto-fill: settings window, running it for a row, suggestion popup
+js/resume.js          Resume and job postings: the "My resume" window, the per-row posting window, resume tailoring
 js/table.js           The table body: rows, cells, main render, resize handles, cell editor
 js/tableHeader.js     The tab bar, column headers and column widths
 js/tableMenus.js      The column, cell (right-click Copy) and tab menus
