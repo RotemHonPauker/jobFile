@@ -1,112 +1,93 @@
-# Tamiza
+# Tamiza: Your Job Search, Minus the Noise
 
-A personal job-search tracker: a table of opportunities with columns you define
-yourself, organized into tabs so a wide table stays readable. Everything is
-stored locally in your browser.
+**One table for every opportunity. Gemini does the research, and shapes your resume to fit.**
 
-## How it works
+Fifteen tabs open, a spreadsheet you stopped trusting, and the same questions about every company: what do they actually make, who are their customers, how big are they, is there an office near me? Then a posting that needs a resume tweaked for it, and a day later you can't remember which version went where.
 
-- **No server, no login.** This is a static site. The table (rows, columns,
-  tabs) is the only thing stored - in this browser's IndexedDB/localStorage,
-  on this device only. There is no sync between devices.
-- **BYOK (Bring Your Own Key).** Gemini is called directly from the browser,
-  using your own API key. The key is stored in this browser's localStorage
-  only, never passed through any server of mine or yours.
-- Get a free key at [Google AI Studio](https://aistudio.google.com/apikey).
-- **Copy a row.** The copy button in each row puts the whole opportunity on the
-  clipboard as plain text (column name, a colon, then the value), ready to
-  paste into an outside chat.
+Tamiza turns that into one calm table. Add a company and a role, press one button, and Gemini searches the web and fills in the columns you chose, following guidelines you wrote once. Paste a job posting and it tidies it into a clean, uniform layout. Then it rates how well you fit, tells you what to emphasize, and gently adjusts your resume for that job, showing you only the words that changed, so you can update your own formatted file in a minute. Nothing is overwritten behind your back, and nothing ever leaves your browser except the questions sent to Gemini with your own key.
 
-## Auto-fill
+---
 
-Each row has an auto-fill button (the sparkles, left of the row). It asks
-Gemini - using web search, knowing only the company and the role, never the
-link - to fill the columns switched on in the auto-fill settings (the sparkles
-button above the table), following each column's own guidelines. One row at a
-time: while one runs, every button is disabled. Empty cells are filled and get
-a small dot until you click or edit them; cells that already have a value are
-never overwritten - the answer waits as a suggestion (amber cell) that you
-accept, keep or edit. Suggestions and dots are stored on the row and survive a
-reload.
+## Contents
 
-## Running it locally
+- [🚀 Install](#-install)
+  - [1. Get a Gemini API key](#1-get-a-gemini-api-key)
+  - [2. Open the app](#2-open-the-app)
+- [🔑 Keys, and what actually protects your data](#-keys-and-what-actually-protects-your-data)
+- [💾 Backup](#-backup)
+- [🔧 How it works](#-how-it-works)
+  - [📋 The table and its tabs](#-the-table-and-its-tabs)
+  - [✨ Auto-fill](#-auto-fill)
+  - [📄 Job postings](#-job-postings)
+  - [🧑‍💼 My resume and tailoring](#-my-resume-and-tailoring)
+  - [📎 Copy a row](#-copy-a-row)
+- [🧱 Stack](#-stack)
 
-There's no build step. Either open `index.html` directly in a browser, or run
-a small static server (recommended, so ES modules load without CORS issues in
-some browsers):
+---
 
-```bash
-npm start
-```
+## 🚀 Install
 
-(nothing to install first - it runs `npx serve .`, which fetches the server on demand)
+Takes about 2 minutes, start to finish: just a key and a link.
 
-## Deploying to GitHub Pages
+### 1. Get a Gemini API key
 
-A workflow is already set up under `.github/workflows/deploy.yml`. After
-pushing to `main`:
+- Go to **aistudio.google.com** → **API Keys** in the left sidebar → **Create API Key**. A free key is enough.
+- You'll paste it into the app itself in step 2. It isn't needed anywhere else.
 
-1. Go to the repo's Settings → Pages
-2. Under "Build and deployment" → Source, choose **GitHub Actions**
-3. The workflow runs automatically on every push and publishes the site
+### 2. Open the app
 
-## Project layout
+- Open **[rotemhonpauker.github.io/jobFile](https://rotemhonpauker.github.io/jobFile/)** on your laptop or desktop, with the browser window at least 1024px wide. Tamiza isn't built for phones yet.
+- The first time, it asks for your Gemini API key. Paste the one from step 1. It's saved in this browser and won't ask again.
+- Repeat once per new computer. Nothing carries over between devices on its own, except what you move yourself with **Backup** (below).
 
-```
-index.html            Entry point - all static markup
-css/base.css          Design tokens (light/dark), resets, the top bar, buttons
-css/table.css         The table body: layout, rows, cells, the inline cell editor, resize handles
-css/tableHeader.css   The tab bar and column headers
-css/tableMenus.css    The column / cell / tab menus
-css/modals.css        Every modal overlay (settings, import mapping, confirm, API key)
-css/autoFill.css      Auto-fill: settings window, row button, marked cells, suggestion popup, toast
-js/app.js             Start-up and wiring: boot, sorting, rendering, settings, Excel import/export
-js/state.js           The shared in-memory state object
-js/rowsAndColumns.js  Rows (add, edit, star, hide, move, copy) and columns / tabs
-js/db.js              IndexedDB - rows (opportunities)
-js/storage.js         localStorage - API key, column schema, tab/group schema, text direction
-js/gemini.js          Gemini API calls
-js/prompts.js         Every instruction text sent to Gemini
-js/autoFill.js        Auto-fill: settings window, running it for a row, suggestion popup
-js/resume.js          Resume and job postings: the "My resume" window, the per-row posting window, resume tailoring
-js/table.js           The table body: rows, cells, main render, resize handles, cell editor
-js/tableHeader.js     The tab bar, column headers and column widths
-js/tableMenus.js      The column, cell (right-click Copy) and tab menus
-js/exportImport.js    Excel export / import
-js/modals.js          Delete confirmation, API key modal
-js/utils.js           Small shared helpers
-manifest.json         PWA manifest (lets it be installed to the home screen)
-icons/                PWA icons
-```
+## 🔑 Keys, and what actually protects your data
 
-## Data model
+Your Gemini API key and everything you enter (rows, columns, resume, job postings) live only in this browser's storage: never in the repo, never on a server of mine or anyone else's. There's no account and no login. The only thing that leaves your computer is the text of a request to Google's Gemini, sent straight from the browser with your own key, when you press a button that asks for it. The browser's own storage isolation keeps the rest private, the same way it protects any website's data from every other site.
 
-- A **row** is one job opportunity: `company` and `role` are fixed fields
-  (always shown, sticky in the table, in every tab); everything else lives in
-  a `fields` object keyed by the column's key. Rows are the only thing stored
-  in IndexedDB. (Older rows may still carry a `link` value from when the link
-  was a fixed field; it is kept in the database but no longer shown - add a
-  "link" column and paste the values in.)
-- A **group** (shown as a tab above the table) is just a named bucket of up
-  to 7 columns, so you can split a long list of columns (e.g. "Application
-  process" / "About the role" / "About the company") without multiplying
-  rows or duplicating data - it's a display grouping, not a separate table.
-  Every column belongs to exactly one group.
-- A column has a **type**: text, date, number (both sort as what they are) or
-  link (shows an "open link" icon beside cells that hold a URL).
+## 💾 Backup
 
-## Things worth knowing about the code
+**Export** (in Settings) downloads the whole table as an Excel file, one sheet per tab. **Import** reads one back in. Importing replaces everything currently in the table, so use it on a fresh browser or when you mean to start over.
 
-- The Gemini model name is a single constant, `MODEL`, at the top of
-  `js/gemini.js`. If Google renames or retires it, that's the only line to
-  change.
-- The table's text direction (left-to-right or right-to-left) is a user
-  setting (Settings → Table & text direction), independent from the app's own
-  UI strings, which are always in English.
-- Every row is at least 60px tall (`MIN_ROW_HEIGHT` in `js/storage.js`) - that is
-  what the two lines of action buttons in its last cell need.
-- Migrations are self-healing (they run once, automatically, the first time
-  this version loads in a browser that already has data): any column saved
-  before tabs/groups existed is assigned to the first tab, and the old
-  `chats`/`documents` IndexedDB stores are dropped on upgrade, along with
-  whatever was in them.
+The Excel file holds the table itself: rows, columns and tabs. Your resume, job postings, tailored versions and API key stay in this browser, so keep a copy of your resume somewhere safe.
+
+---
+
+## 🔧 How it works
+
+### 📋 The table and its tabs
+
+A row is one opportunity: a company and a role, which stay in view whatever tab you're on. Everything else is yours. Create the columns you actually track, as text, dates, numbers or links, and group them into tabs ("Application process", "About the role", "About the company") so a wide table stays readable. Star the rows that matter, hide the ones you're done with, move them up and down with the arrows, and sort by any column. New rows land at the top. Switch the table to right-to-left in Settings for Hebrew.
+
+### ✨ Auto-fill
+
+The same questions, asked about every company, are the part nobody should do by hand. Open the auto-fill settings (the sparkles button above the table), switch on the columns you want filled, and write a short guideline for each ("what the company makes, in one line", "is there an Israel office"). Not sure how to phrase it? One button writes the guideline from the column's name, or polishes your own.
+
+Then press the sparkles on any row. Gemini searches the web, knowing only the company and the role, and fills the empty cells, each marked with a small dot until you've looked at it. A cell that already has your value is never overwritten: the answer waits as a suggestion, tinted amber, and one click shows yours next to it so you can accept, keep yours, or edit. When Gemini isn't sure, it leaves the cell empty rather than guess.
+
+### 📄 Job postings
+
+Each row has a place for the posting itself. Paste it from the page, press **Organize**, and Gemini restructures it into the same layout every time (role summary, responsibilities, requirements, nice to have, about the company), without adding or inventing anything. Not happy with the result? **Undo** brings your pasted text back. A dot on the row's document icon shows which rows have a posting.
+
+### 🧑‍💼 My resume and tailoring
+
+Upload your resume once (a PDF, which Gemini reads into plain text, or a text file, or just paste it) in the **My resume** window, the third button above the table. You can correct the text right there.
+
+From then on two things get easy:
+
+- **Columns that know you.** Mark an auto-fill column as using the job posting, your resume, or both, and it can fill things like "how well do I fit?" and "what should I emphasize?", briefly, in the same press of the button. The posting and resume are only sent for the columns that need them.
+- **A resume that fits the job.** In the posting window, press **Tailor resume**. Gemini adjusts the wording and the order of what's already in your resume, using what you chose to emphasize, and never adds experience, skills or numbers you don't have. You see your resume with just the changes marked, removed words struck through and added words highlighted, and you update your own formatted file by hand. It's saved on the row (a green dot shows which rows have one), so you can come back to it, and it tells you if your resume has changed since.
+
+### 📎 Copy a row
+
+The copy button on each row puts the whole opportunity, every column, the posting and all, on the clipboard as plain text, ready to paste into any outside chat for interview prep or a second opinion.
+
+---
+
+## 🧱 Stack
+
+| Piece       | Technology                                                                                                          |
+| ----------- | ------------------------------------------------------------------------------------------------------------------- |
+| AI          | Google Gemini (`gemini-3.6-flash`), with Google Search grounding for the research, called straight from the browser |
+| Storage     | IndexedDB for the rows, localStorage for columns, tabs, resume, settings and your key: all on this device only      |
+| Hosting     | Any static file host (GitHub Pages, Netlify, or your own computer): plain HTML/CSS/JS, no build step, no server     |
+| App install | PWA (manifest + service worker)                                                                                     |
