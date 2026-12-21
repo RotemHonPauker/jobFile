@@ -5,6 +5,17 @@
 
 import { h } from './utils.js';
 
+// The left/right arrows in the column and tab menus are screen directions,
+// but columns and tabs are ordered start-to-end. In a right-to-left table
+// the two are opposite, so a step on screen is a step the other way in the
+// list.
+function isRtl() {
+  return document.documentElement.getAttribute('dir') === 'rtl';
+}
+function screenStep(dir) {
+  return isRtl() ? -dir : dir;
+}
+
 /* ---------------- column header menu ---------------- */
 // Opens next to the "..." button, same positioning idea as the cell editor.
 // Its own buttons are wired once (initColMenu) and read which column/
@@ -24,10 +35,15 @@ export function openColMenu(anchorEl, col, groups, visibleColumns, handlers) {
   document.getElementById('colMenuTypeText').classList.toggle('active', type === 'text');
   document.getElementById('colMenuTypeDate').classList.toggle('active', type === 'date');
   document.getElementById('colMenuTypeNumber').classList.toggle('active', type === 'number');
+  document.getElementById('colMenuTypeLink').classList.toggle('active', type === 'link');
 
   const idxInGroup = visibleColumns.findIndex((c) => c.key === col.key);
-  document.getElementById('colMenuMoveLeft').disabled = idxInGroup <= 0;
-  document.getElementById('colMenuMoveRight').disabled = idxInGroup === -1 || idxInGroup >= visibleColumns.length - 1;
+  const atStart = idxInGroup <= 0;
+  const atEnd = idxInGroup === -1 || idxInGroup >= visibleColumns.length - 1;
+  // The arrows point left/right on screen; in a right-to-left table the
+  // first column is at the right, so "left" means one step later.
+  document.getElementById('colMenuMoveLeft').disabled = isRtl() ? atEnd : atStart;
+  document.getElementById('colMenuMoveRight').disabled = isRtl() ? atStart : atEnd;
 
   const otherGroups = groups.filter((g) => g.id !== col.group);
   document.getElementById('colMenuMoveGroup').disabled = otherGroups.length === 0;
@@ -65,12 +81,12 @@ function closeColMenu() {
 export function initColMenu() {
   document.getElementById('colMenuMoveLeft').addEventListener('click', () => {
     const menu = document.getElementById('colMenu');
-    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, -1);
+    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, screenStep(-1));
     closeColMenu();
   });
   document.getElementById('colMenuMoveRight').addEventListener('click', () => {
     const menu = document.getElementById('colMenu');
-    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, 1);
+    if (menu._col && menu._handlers) menu._handlers.onMoveColumnInGroup(menu._col.key, screenStep(1));
     closeColMenu();
   });
   document.getElementById('colMenuMoveGroup').addEventListener('click', () => {
@@ -78,7 +94,7 @@ export function initColMenu() {
     document.getElementById('colMenuMain').style.display = 'none';
     document.getElementById('colMenuGroupList').style.display = '';
   });
-  ['Text', 'Date', 'Number'].forEach((label) => {
+  ['Text', 'Date', 'Number', 'Link'].forEach((label) => {
     const type = label.toLowerCase();
     document.getElementById('colMenuType' + label).addEventListener('click', () => {
       const menu = document.getElementById('colMenu');
@@ -168,8 +184,10 @@ export function initCellContextMenu() {
 export function openTabMenu(anchorEl, group, groups, handlers, startRename) {
   const menu = document.getElementById('tabMenu');
   const idx = groups.findIndex((g) => g.id === group.id);
-  document.getElementById('tabMenuMoveLeft').disabled = idx <= 0;
-  document.getElementById('tabMenuMoveRight').disabled = idx === -1 || idx >= groups.length - 1;
+  const tabAtStart = idx <= 0;
+  const tabAtEnd = idx === -1 || idx >= groups.length - 1;
+  document.getElementById('tabMenuMoveLeft').disabled = isRtl() ? tabAtEnd : tabAtStart;
+  document.getElementById('tabMenuMoveRight').disabled = isRtl() ? tabAtStart : tabAtEnd;
 
   menu._group = group;
   menu._handlers = handlers;
@@ -204,12 +222,12 @@ export function initTabMenu() {
   });
   document.getElementById('tabMenuMoveLeft').addEventListener('click', () => {
     const menu = document.getElementById('tabMenu');
-    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, -1);
+    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, screenStep(-1));
     closeTabMenu();
   });
   document.getElementById('tabMenuMoveRight').addEventListener('click', () => {
     const menu = document.getElementById('tabMenu');
-    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, 1);
+    if (menu._group && menu._handlers) menu._handlers.onMoveGroup(menu._group.id, screenStep(1));
     closeTabMenu();
   });
   document.getElementById('tabMenuDelete').addEventListener('click', () => {

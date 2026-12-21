@@ -3,7 +3,6 @@
 //
 // If Google renames/retires this model by the time you read this, this is the
 // only line to change:
-import { CHAT_SYSTEM_INSTRUCTION } from './prompts.js';
 
 const MODEL = 'gemini-3.6-flash';
 
@@ -13,80 +12,6 @@ function apiError(status, bodyText) {
   if (status === 400 || status === 403) return { code: 'bad_key', status, bodyText };
   if (status === 429) return { code: 'rate_limited', status, bodyText };
   return { code: 'network', status, bodyText };
-}
-
-// history: [{role:'user'|'assistant', content:string}], ending on a user message.
-// opts.onDelta(accumulatedText) is called as streamed text arrives.
-// Returns {text, sources:[{url,title}]}.
-// There's no document/file attachment here by design - the user pastes
-// plain text (e.g. a job posting) straight into the chat as a message.
-export async function chat(apiKey, history, opts = {}) {
-  const contents = history.map((m) => ({
-    role: m.role === 'assistant' ? 'model' : 'user',
-    parts: [{ text: m.content }],
-  }));
-
-  const res = await fetch(
-    API_BASE + MODEL + ':streamGenerateContent?alt=sse&key=' + encodeURIComponent(apiKey),
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CHAT_SYSTEM_INSTRUCTION }] },
-        contents,
-        tools: [{ google_search: {} }],
-      }),
-    }
-  );
-
-  if (!res.ok) {
-    const bodyText = await res.text().catch(() => '');
-    throw apiError(res.status, bodyText);
-  }
-
-  const reader = res.body.getReader();
-  const decoder = new TextDecoder();
-  let buffer = '';
-  let accumulated = '';
-  const sourcesByUrl = new Map();
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop(); // keep the last (possibly partial) line for next time
-    for (const line of lines) {
-      const trimmed = line.trim();
-      if (!trimmed.startsWith('data:')) continue;
-      const jsonStr = trimmed.slice(5).trim();
-      if (!jsonStr || jsonStr === '[DONE]') continue;
-      let chunk;
-      try {
-        chunk = JSON.parse(jsonStr);
-      } catch {
-        continue;
-      }
-      const cand = chunk.candidates && chunk.candidates[0];
-      if (!cand) continue;
-      const parts = (cand.content && cand.content.parts) || [];
-      for (const p of parts) {
-        if (typeof p.text === 'string') accumulated += p.text;
-      }
-      const gm = cand.groundingMetadata;
-      if (gm && Array.isArray(gm.groundingChunks)) {
-        for (const gc of gm.groundingChunks) {
-          const web = gc.web;
-          if (web && web.uri && !sourcesByUrl.has(web.uri)) {
-            sourcesByUrl.set(web.uri, { url: web.uri, title: web.title || web.uri });
-          }
-        }
-      }
-      if (opts.onDelta) opts.onDelta(accumulated);
-    }
-  }
-
-  return { text: accumulated, sources: Array.from(sourcesByUrl.values()) };
 }
 
 // Asks Gemini to return a strict JSON object (no web search - pure analysis of
@@ -108,6 +33,53 @@ export async function extractJson(apiKey, prompt) {
   const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
   try {
     return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+// Plain text in, plain text out (no web search, no JSON mode) - used to write
+// or polish a column's auto-fill prompt.
+export async function generateText(apiKey, prompt) {
+  const res = await fetch(API_BASE + MODEL + ':generateContent?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: prompt }] }] }),
+  });
+  if (!res.ok) {
+    const bodyText = await res.text().catch(() => '');
+    throw apiError(res.status, bodyText);
+  }
+  const data = await res.json();
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  return parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('').trim();
+}
+
+// Web-grounded answer that is expected to be one JSON object. Grounded
+// search and JSON mode can't be combined in one request, so the JSON is asked
+// for in the prompt and cut out of the reply text. Returns the parsed object,
+// or null when the reply holds no valid JSON object.
+export async function searchJson(apiKey, prompt) {
+  const res = await fetch(API_BASE + MODEL + ':generateContent?key=' + encodeURIComponent(apiKey), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      tools: [{ google_search: {} }],
+    }),
+  });
+  if (!res.ok) {
+    const bodyText = await res.text().catch(() => '');
+    throw apiError(res.status, bodyText);
+  }
+  const data = await res.json();
+  const parts = data.candidates?.[0]?.content?.parts || [];
+  const text = parts.map((p) => (typeof p.text === 'string' ? p.text : '')).join('');
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  try {
+    return JSON.parse(text.slice(start, end + 1));
   } catch {
     return null;
   }

@@ -1,65 +1,53 @@
-// Every piece of text this app sends to Gemini as an instruction (as opposed
-// to the user's own chat messages, which are just data) lives here. Keeping
-// them in one file makes them easy to find and tune without hunting through
-// app.js's application logic.
+// Every piece of text this app sends to Gemini as an instruction lives here,
+// so it is easy to find and tune without hunting through the application
+// logic.
 
-// Sent with every chat request as the model's standing instruction. The
-// whole conversation is re-sent with each message, so every long answer is
-// paid for again on every later turn - keeping answers short is the biggest
-// lever on cost. Deliberately no fixed answer structure.
-export const CHAT_SYSTEM_INSTRUCTION =
-  'You are a research assistant for a person who is job hunting. ' +
-  'Keep answers short and focused: lead with the answer, skip introductions and recaps, ' +
-  'and do not repeat what was already said earlier in the conversation. ' +
-  'Prefer a few tight sentences or a short list over long explanations. ' +
-  'Give more detail only when the user explicitly asks for it. ' +
-  'Never open, fetch or visit links or URLs, and do not look up a page just because a link is mentioned; ' +
-  'work only from text the user has pasted into the chat and from general web search.\n' +
-  'Reply in the language the user writes in.\n\n';
-
-// Prepended to the very first message of a chat, so the model has the
-// relevant table context even though chats carry no history of their own
-// across sessions (see README: "Why chats aren't saved"). `rowLines` is an
-// array of already-formatted strings, one per linked row (empty/omitted for
-// a chat with no linked rows - general research).
-export function buildChatContextLine(rowLines) {
-  if (rowLines && rowLines.length) {
-    return (
-      '[Context: this chat is job-search research about the following already-tracked opportunities ' +
-      "(their current table values are listed so you're caught up even if this is a fresh chat):\n" +
-      rowLines.join('\n') +
-      '\n\nSearch the web for up-to-date information when it helps.]\n\n'
-    );
-  }
-  return '[Context: this is general job-search research. Search the web for up-to-date information when it helps.]\n\n';
+// Asks the model to write - or, when `draft` is given, to polish - the
+// guidelines for filling ONE column automatically. The later fill request
+// (added with the auto-fill run itself) only knows a company and a role, so a
+// good guideline says what to look for, in what form, and when to leave it
+// empty.
+export function buildColumnPromptRequest({ columnName, tabName, draft }) {
+  const intro =
+    'You are helping set up a job-search tracking table. Each row is one job opportunity. ' +
+    'A column can be filled in automatically by an AI that is given ONLY the company name and the role title, ' +
+    'and can search the web. You write the guidelines that AI will follow for one column.\n\n' +
+    'Column name: ' + columnName + '\n' +
+    (tabName ? 'It sits in the tab: ' + tabName + '\n' : '') +
+    '\n';
+  const task = draft
+    ? 'Here is the current draft of the guidelines:\n---\n' + draft + '\n---\n' +
+      'Improve it: keep the intent and every concrete requirement the author wrote, make it clearer and more precise, ' +
+      'and add anything missing from the points below.\n\n'
+    : 'Write the guidelines from scratch, based on the column name.\n\n';
+  const rules =
+    'Good guidelines say: what exactly to look for, what form the answer should take (a short phrase, a number, a list, ' +
+    'a date) and how long it may be, and that the cell must be left empty when no reliable information is found - ' +
+    'never guessed. They never ask to open a link, because no link is given.\n' +
+    'Keep it short: two to five sentences. Write in the same language as the draft or the column name. ' +
+    'Reply with the guidelines text only - no title, no quotation marks, no explanation.';
+  return intro + task + rules;
 }
 
-// The "Update table" extraction prompt: asks the model to read the chat
-// transcript and propose field updates plus new-column suggestions as JSON.
-// fieldList: "key: label" lines for every existing column.
-// rowsBlock: one line per linked row with its current field values.
-// transcript: the chat's messages rendered as plain text.
-export function buildTableUpdatePrompt({ fieldList, rowsBlock, transcript }) {
+// The auto-fill request for ONE row. The model gets only the company and the
+// role (never a link) and the guidelines of every switched-on column.
+// columns: [{ key, label, prompt }].
+export function buildAutoFillPrompt({ company, role, columns }) {
+  const list = columns
+    .map((c) => '- key "' + c.key + '" (column "' + c.label + '"): ' + c.prompt.replace(/\s+/g, ' ').trim())
+    .join('\n');
   return (
-    'You are helping update a job-search tracking table from a research conversation.\n' +
-    'The table currently has these columns (key: label):\n' + fieldList + '\n\n' +
-    'This chat is linked to the following row(s):\n' + rowsBlock + '\n\n' +
-    'Conversation transcript:\n---\n' + transcript + '\n---\n\n' +
-    'Return a single JSON object of the shape {"rows": {"<rowId>": {"fields": {...}, "newColumnSuggestions": [...]}}}, ' +
-    'using exactly the row ids given above as the keys inside "rows".\n' +
-    'In "fields": only include a key for a column where the conversation gives genuinely new or updated information ' +
-    "for that specific row - omit a column entirely if the conversation doesn't say anything relevant to it for that row. " +
-    "Don't invent information that wasn't said in the conversation. If information clearly applies to only one of " +
-    'several linked rows, put it only under that row.\n' +
-    'In "newColumnSuggestions": only suggest a brand-new column (one that is NOT in the columns list above) for ' +
-    'information that is a genuinely recurring, structured, comparable attribute worth tracking across many job ' +
-    'opportunities (for example: remote-work policy, interview-process length, equity details) - never for a ' +
-    "one-off narrative detail that only matters for this specific conversation. Suggest very few of these, only " +
-    'when clearly justified, and when in doubt suggest none at all. Each suggestion must be an object with: ' +
-    '"suggestedLabel" (a short column name), "newColumnValue" (the value for this specific row), ' +
-    '"bestExistingColumnKey" (the key, from the columns listed above, that this information would reasonably fit ' +
-    'into as a fallback - or an empty string if genuinely none of them fit), and "existingColumnPhrasing" (how to ' +
-    'phrase this same information to read naturally inside that existing column - an empty string if ' +
-    '"bestExistingColumnKey" is an empty string).'
+    'You fill in one row of a job-search tracking table. All you know about the row is the company and the role:\n' +
+    'Company: ' + company + '\n' +
+    'Role: ' + role + '\n\n' +
+    'Search the web for the information, and fill in each column below, following that column\'s own guidelines:\n' +
+    list + '\n\n' +
+    'Rules:\n' +
+    '- Only write what you found in reliable sources. When you are not sure, or cannot find it, or the company name could ' +
+    'mean several different companies, use an empty string for that column. Never guess or invent.\n' +
+    '- Never open or follow links; work from search results only.\n' +
+    '- Keep each value short, in plain text.\n\n' +
+    'Reply with one JSON object and nothing else, in the shape {"values": {"<key>": "<text>"}}, ' +
+    'with every key listed above (an empty string where there is nothing reliable).'
   );
 }

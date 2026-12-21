@@ -1,7 +1,7 @@
 {
   "name": "Tamiza",
   "short_name": "Tamiza",
-  "description": "A personal job-search tracker: a customizable opportunities table and a per-opportunity Gemini research chat.",
+  "description": "A personal job-search tracker: a customizable opportunities table.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

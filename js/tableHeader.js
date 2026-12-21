@@ -30,7 +30,7 @@ function buildSortBtn(key, sort, handlers) {
   return btn;
 }
 
-// Company/Role/Link have no rename or menu - just a label and the sort
+// Company/Role have no rename or menu - just a label and the sort
 // button - but reuse the same flex row class as the dynamic headers so both
 // line up the same way.
 export function buildFixedHeaderLabel(label, key, sort, handlers) {
@@ -186,7 +186,6 @@ export function buildColSpecs(fixedWidths, visibleColumns) {
     { kind: 'star', width: STAR_COL_WIDTH },
     { kind: 'company', width: fixedWidths.company || 150 },
     { kind: 'role', width: fixedWidths.role || 160 },
-    { kind: 'link', width: fixedWidths.link || 170 },
   ];
   visibleColumns.forEach((c) => specs.push({ kind: 'dyn', key: c.key, width: c.width || DEFAULT_COL_WIDTH }));
   // One trailing column, not two: the "+" lives directly above each row's

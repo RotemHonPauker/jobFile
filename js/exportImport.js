@@ -5,9 +5,9 @@
 // Google Sheets turns each worksheet into its own sheet automatically,
 // instead of one flat CSV with awkward "Tab: Column" headers.
 //
-// A row (opportunity) isn't owned by any one tab - Company/Role/Link are
+// A row (opportunity) isn't owned by any one tab - Company/Role are
 // shared fixed fields, and each tab just shows its own extra columns for
-// the same list of rows. So every sheet repeats Company/Role/Link (plus a
+// the same list of rows. So every sheet repeats Company/Role (plus a
 // trailing Hidden column) and then that tab's own columns - on import, the
 // same row position on every sheet is assumed to be the same opportunity
 // (see planImport below).
@@ -40,9 +40,9 @@ export function exportToExcel(rows, columns, groups) {
 
   groups.forEach((group) => {
     const groupColumns = columns.filter((c) => c.group === group.id);
-    const header = ['Company', 'Role', 'Link', ...groupColumns.map((c) => c.label), 'Hidden'];
+    const header = ['Company', 'Role', ...groupColumns.map((c) => c.label), 'Hidden'];
     const data = rows.map((row) => {
-      const line = [row.company || '', row.role || '', row.link || ''];
+      const line = [row.company || '', row.role || ''];
       groupColumns.forEach((c) => line.push((row.fields && row.fields[c.key]) || ''));
       line.push(row.hidden ? 'Yes' : 'No');
       return line;
@@ -73,13 +73,12 @@ export function readWorkbookFile(file) {
 // position, so reordering columns in Excel before re-importing still works.
 // Anything else on the sheet is one of that tab's own custom columns.
 function classifyHeaders(headers) {
-  const map = { company: -1, role: -1, link: -1, hidden: -1 };
+  const map = { company: -1, role: -1, hidden: -1 };
   const customIdx = [];
   headers.forEach((raw, i) => {
     const h = String(raw || '').trim().toLowerCase();
     if (h === 'company' && map.company === -1) map.company = i;
     else if (h === 'role' && map.role === -1) map.role = i;
-    else if (h === 'link' && map.link === -1) map.link = i;
     else if (h === 'hidden' && map.hidden === -1) map.hidden = i;
     else customIdx.push(i);
   });
@@ -197,7 +196,6 @@ export function finalizeImport(parsedSheets, assignments, rowCount) {
   for (let i = 0; i < rowCount; i++) {
     const company = fixedValue(i, 'company');
     const role = fixedValue(i, 'role');
-    const link = fixedValue(i, 'link');
     const fields = {};
     assignments.forEach((a, ai) => {
       const sheet = parsedSheets.find((s) => s.name === a.sheet);
@@ -206,13 +204,12 @@ export function finalizeImport(parsedSheets, assignments, rowCount) {
     });
     // Skip a row that's entirely blank everywhere - spreadsheets often
     // carry a few trailing empty rows that shouldn't become opportunities.
-    const isBlank = !company && !role && !link && Object.values(fields).every((v) => !v);
+    const isBlank = !company && !role && Object.values(fields).every((v) => !v);
     if (isBlank) continue;
     rows.push({
       id: newId('r'),
       company,
       role,
-      link,
       fields,
       hidden: hiddenValue(i),
       createdAt: Date.now() + i,

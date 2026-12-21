@@ -1,7 +1,7 @@
-// The main table: one row per job opportunity. The leftmost column (a
-// chat-select checkbox), "Company", "Role" and "Link" are fixed,
-// always-present fields (sticky, first four columns, shown no matter which
-// tab is open); everything else is a user-defined column, grouped into tabs
+// The main table: one row per job opportunity. The leftmost column (the
+// move up/down arrows), "Company" and "Role" are fixed, always-present
+// columns (sticky, first three, shown no matter which tab is open);
+// everything else is a user-defined column, grouped into tabs
 // ("groups", each with its own color) so a wide table stays manageable.
 // Columns and rows are manually resizable - column widths live on the
 // column/group objects, row height on the row itself - and overflowing text
@@ -15,20 +15,22 @@
 // in and get notified through the handlers object.
 
 import { h } from './utils.js';
-import { DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT } from './storage.js';
+import { DEFAULT_COL_WIDTH, DEFAULT_ROW_HEIGHT, MIN_ROW_HEIGHT } from './storage.js';
 import { buildFixedHeaderLabel, buildColumnHeader, buildAddColumnHeader, buildGroupTab, buildColSpecs, buildColgroup } from './tableHeader.js';
 import { openCellContextMenu } from './tableMenus.js';
+import { openSuggestionPopup } from './autoFill.js';
 
 let activeEditCell = null; // {rowId, colKey}
 
 const MIN_COL_WIDTH = 60;
-const MIN_ROW_HEIGHT = 30;
-export const STAR_COL_WIDTH = 56; // checkbox + the stacked move up/down arrows
-export const ACTIONS_COL_WIDTH = 140; // wide enough for the star, copy, hide and delete buttons
+export const STAR_COL_WIDTH = 64; // the stacked move up/down arrows + the auto-fill button
+export const ACTIONS_COL_WIDTH = 84; // two buttons wide - see buildActionsCell
 // Used for the per-row hide/show button (see buildRowTr) to reflect
 // whether that row is currently hidden.
 const EYE_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+const AUTOFILL_ICON_SVG =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
 const COPY_ICON_SVG =
   '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>';
 const CHECK_ICON_SVG =
@@ -45,10 +47,10 @@ function clampLinesFor(rowHeightPx) {
   return Math.max(1, Math.floor((rowHeightPx - CELL_V_PADDING) / LINE_HEIGHT_PX));
 }
 
-// The Link field is free text, not validated on entry - someone might put
-// a company name or a note there instead of an actual URL. The "open link"
+// A link column is free text, not validated on entry - someone might put a
+// company name or a note there instead of an actual URL. The "open link"
 // icon only makes sense (and only actually works) for something that is
-// really a link, so it's gated on this rather than on the field just being
+// really a link, so it's gated on this rather than on the cell just being
 // non-empty.
 function looksLikeUrl(val) {
   return /^https?:\/\//i.test(val.trim());
@@ -193,32 +195,48 @@ function attachRowResize(td, tr, rowId, handlers) {
   td.appendChild(handle);
 }
 
-/* ---------------- leftmost fixed column: chat-select checkbox ---------------- */
-// Kept as its own dedicated sticky column (same spot the star button used
-// to occupy - see buildColSpecs/STAR_COL_WIDTH) since it's the thing
-// checked most often, row by row, right before starting a chat. The star
-// toggle itself now lives in the actions cell instead (see buildActionsCell
-// below).
-function buildChatSelectCell(row, handlers, isDraft) {
+/* ---------------- leftmost fixed column: move up / down ---------------- */
+// Its own dedicated sticky column: the move arrows, and the auto-fill button
+// beside them. The star, copy, hide and delete buttons live in the actions
+// cell instead (see buildActionsGrid below).
+function buildMoveCell(row, handlers, isDraft) {
   const td = h('td', { class: 'fixedCol star' });
-  if (isDraft) return td; // nothing to select for a chat until the row is real
-  const cb = h('input', {
-    type: 'checkbox',
-    class: 'rowChatSelect',
-    title: 'Select for chat',
-    'aria-label': 'Select for chat',
-  });
-  cb.checked = handlers.isChatSelected(row.id);
-  cb.addEventListener('change', () => handlers.onToggleChatSelect(row.id));
+  if (isDraft) return td; // nothing to move until the row is real
   const box = h('div', { class: 'rowSelectBox' });
-  // Arrows first = on the outer (start) edge of the cell, checkbox inside.
   box.appendChild(buildMoveArrows(row, handlers));
-  box.appendChild(cb);
+  box.appendChild(buildAutoFillButton(row, handlers));
   td.appendChild(box);
   return td;
 }
 
-// Stacked up/down arrows beside the checkbox. Disabled (not hidden) when the
+// Runs auto-fill for this row. While ANY row is being filled every button is
+// disabled (one run at a time); the running row's button spins. A small dot
+// means suggestions are waiting somewhere in the row (maybe on another tab).
+function buildAutoFillButton(row, handlers) {
+  const busyId = handlers.autoFillBusyRowId();
+  const pending = row.suggestions ? Object.keys(row.suggestions).length : 0;
+  const btn = h('button', {
+    class: 'rowAutoFillBtn' + (busyId === row.id ? ' running' : '') + (pending ? ' hasPending' : ''),
+    type: 'button',
+    'aria-label': 'Auto-fill this row',
+  });
+  btn.title = busyId === row.id
+    ? 'Filling in this row…'
+    : busyId
+    ? 'Another row is being filled in'
+    : pending
+    ? 'Auto-fill this row (' + pending + ' suggestion' + (pending === 1 ? '' : 's') + ' waiting for review)'
+    : 'Auto-fill this row';
+  btn.innerHTML = AUTOFILL_ICON_SVG;
+  btn.disabled = !!busyId;
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    handlers.onAutoFillRow(row);
+  });
+  return btn;
+}
+
+// Stacked up/down arrows. Disabled (not hidden) when the
 // move isn't possible - first/last visible row or a hidden row - so the
 // column never shifts. With a column sort active a move turns the sort off,
 // keeping the order as currently displayed.
@@ -265,14 +283,18 @@ function buildStarButton(row, handlers) {
 
 /* ---------------- a single text cell ---------------- */
 
-function buildTextCell(rowId, colKey, val, clampLines, handlers) {
+// meta (optional, dynamic columns only): { auto: true } when auto-fill wrote
+// this value and it hasn't been touched yet (shows a dot), and
+// { suggestion, pendingInRow } when an auto-fill suggestion is waiting.
+function buildTextCell(rowId, colKey, val, clampLines, handlers, meta) {
   // .cell (the click target, with its own padding) and .cellText (the
   // actual line-clamped text) are two separate elements on purpose: Chrome
   // doesn't correctly clip a -webkit-line-clamp element's own last line once
   // it carries padding - the truncated line still paints past the box,
   // bleeding into whatever sits below it. Keeping .cellText padding-free and
   // putting the padding on its (unclamped) wrapper avoids that entirely.
-  const cell = h('span', { class: 'cell' + (val ? '' : ' empty') });
+  const m = meta || {};
+  const cell = h('span', { class: 'cell' + (val ? '' : ' empty') + (m.auto ? ' autoFilled' : '') + (m.suggestion ? ' hasSuggestion' : '') });
   cell.dataset.row = rowId;
   cell.dataset.col = colKey;
   // A plain title attribute - the browser's own tooltip - so a truncated
@@ -282,7 +304,21 @@ function buildTextCell(rowId, colKey, val, clampLines, handlers) {
   const text = h('span', { class: 'cellText' }, [val || '—']);
   text.style.webkitLineClamp = String(clampLines);
   cell.appendChild(text);
-  cell.addEventListener('click', (e) => openCellEditor(e.currentTarget, rowId, colKey, val, handlers));
+  cell.addEventListener('click', (e) => {
+    const anchor = e.currentTarget;
+    if (m.suggestion) {
+      openSuggestionPopup(anchor, { rowId, colKey, current: val, suggestion: m.suggestion, pendingInRow: m.pendingInRow }, handlers, () =>
+        openCellEditor(anchor, rowId, colKey, m.suggestion, handlers)
+      );
+      return;
+    }
+    if (m.auto) {
+      // Looking at it counts as touching it: the dot goes.
+      anchor.classList.remove('autoFilled');
+      handlers.onTouchAutoFilled(rowId, colKey);
+    }
+    openCellEditor(anchor, rowId, colKey, val, handlers);
+  });
   // Right-click for a quick, edit-free copy - left-click already opens the
   // editor (see above), so this doesn't collide with it. Suppresses the
   // browser's own right-click menu only on cells, not the rest of the page.
@@ -293,18 +329,44 @@ function buildTextCell(rowId, colKey, val, clampLines, handlers) {
   return cell;
 }
 
+// A link column's cell: the normal text cell, plus an "open link" icon beside
+// it when the text really is a URL.
+function buildLinkCell(rowId, colKey, val, clampLines, handlers, meta) {
+  // The icon sits beside the text, so THIS wrapper is the flex row - not the
+  // td itself. .cell needs to stay display:-webkit-box, untouched, for its
+  // own line-clamp truncation to work; making the td a flex container would
+  // turn .cell into a flex item instead, which silently breaks line-clamp
+  // (the text then overflows past the clamped height instead of truncating).
+  const wrap = h('div', { class: 'linkCellRow' });
+  const cell = buildTextCell(rowId, colKey, val, clampLines, handlers, meta);
+  // A URL is always left-to-right, even in a right-to-left table (otherwise
+  // its ellipsis lands at the wrong end); a Hebrew note keeps its own direction.
+  cell.querySelector('.cellText').setAttribute('dir', 'auto');
+  wrap.appendChild(cell);
+  if (looksLikeUrl(val)) {
+    const open = linkOpenIcon();
+    open.title = 'Open link';
+    open.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.open(val, '_blank', 'noopener,noreferrer');
+    });
+    wrap.appendChild(open);
+  }
+  return wrap;
+}
+
 /* ---------------- main render ---------------- */
 
-export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedWidths, sort, newChatSelectedCount, handlers) {
+export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedWidths, sort, handlers) {
   wrapEl.innerHTML = '';
 
   const activeGroup = groups.find((g) => g.id === activeGroupId) || groups[0];
   const visibleColumns = columns.filter((c) => c.group === (activeGroup && activeGroup.id));
 
   // Tabs - one per group, tinted with that group's own color, with the
-  // settings button first (there's no header bar anymore, so this is its
-  // home) and the "+" to open a brand-new, empty tab last. Company/Role/
-  // Link/Star stay visible no matter which tab is active; only the dynamic
+  // settings button first (the top bar only holds the brand, so this is
+  // its home) and the "+" to open a brand-new, empty tab last. Company and
+  // Role stay visible no matter which tab is active; only the dynamic
   // columns switch.
   const tabs = h('div', { class: 'groupTabs' });
   const settingsBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'settingsBtn', title: 'Settings', 'aria-label': 'Settings' });
@@ -312,6 +374,11 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.863 1.002 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
   settingsBtn.addEventListener('click', () => handlers.onOpenSettings());
   tabs.appendChild(settingsBtn);
+  const autoFillBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'autoFillSettingsBtn', title: 'Auto-fill settings', 'aria-label': 'Auto-fill settings' });
+  autoFillBtn.innerHTML =
+    '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
+  autoFillBtn.addEventListener('click', () => handlers.onOpenAutoFillSettings());
+  tabs.appendChild(autoFillBtn);
   groups.forEach((g) => tabs.appendChild(buildGroupTab(g, g.id === activeGroupId, groups, handlers)));
   const addTabBtn = h('button', { class: 'groupTabAdd', type: 'button', title: 'Add tab' }, ['+']);
   addTabBtn.addEventListener('click', () => handlers.onAddGroup());
@@ -337,20 +404,14 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   applyTableWidth(); // set it up front too, not just while dragging
 
   // Sticky cells (header + body) whose inset-inline-start must be recomputed
-  // whenever an earlier sticky column's width changes. Star never resizes;
-  // link has nothing sticky after it, so these two lists are all we need.
+  // whenever an earlier sticky column's width changes. The move column never
+  // resizes and company sits right after it, so only role's offset moves.
   const roleCells = [];
-  const linkCells = [];
   function applyStickyOffsets() {
     const companyW = parseInt(colEls[1].style.width, 10) || 150;
-    const roleW = parseInt(colEls[2].style.width, 10) || 160;
     const roleOffset = STAR_COL_WIDTH + companyW;
-    const linkOffset = roleOffset + roleW;
     roleCells.forEach((el) => {
       el.style.insetInlineStart = roleOffset + 'px';
-    });
-    linkCells.forEach((el) => {
-      el.style.insetInlineStart = linkOffset + 'px';
     });
   }
 
@@ -361,23 +422,8 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   const thead = h('thead');
   const trh = h('tr');
 
-  // The checkbox column's header: starting a chat (icon-only - the column
-  // is only as wide as the checkboxes below it) rather than a blank cell.
-  // There's no header bar anymore (see index.html), so this is its home.
-  const newChatTh = h('th', { class: 'fixedCol star' });
-  const newChatBtn = h('button', { class: 'newChatHeaderBtn', type: 'button', id: 'newChatBtn' });
-  newChatBtn.title =
-    newChatSelectedCount > 0
-      ? 'Start a chat linked to the ' + newChatSelectedCount + ' selected opportunit' + (newChatSelectedCount === 1 ? 'y' : 'ies')
-      : 'Check opportunities in the table, then click to start a chat linked to them';
-  newChatBtn.innerHTML =
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
-  if (newChatSelectedCount > 0) {
-    newChatBtn.appendChild(h('span', { class: 'newChatBadge' }, [String(newChatSelectedCount)]));
-  }
-  newChatBtn.addEventListener('click', () => handlers.onNewChat());
-  newChatTh.appendChild(newChatBtn);
-  trh.appendChild(newChatTh);
+  // The leftmost column has no header content of its own.
+  trh.appendChild(h('th', { class: 'fixedCol star' }));
 
   const companyTh = h('th', { class: 'fixedCol company' });
   companyTh.appendChild(buildFixedHeaderLabel('Company', '__company__', sort, handlers));
@@ -396,15 +442,9 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   trh.appendChild(roleTh);
   roleCells.push(roleTh);
 
-  const linkTh = h('th', { class: 'fixedCol link' });
-  linkTh.appendChild(buildFixedHeaderLabel('Link', '__link__', sort, handlers));
-  attachColResize(linkTh, colEls[3], { onLive: applyTableWidth, onCommit: (w) => handlers.onResizeColumn('link', null, w) });
-  trh.appendChild(linkTh);
-  linkCells.push(linkTh);
-
   visibleColumns.forEach((c, i) => {
     const th = buildColumnHeader(c, handlers, activeGroup, groups, visibleColumns, sort);
-    attachColResize(th, colEls[4 + i], { onLive: applyTableWidth, onCommit: (w) => handlers.onResizeColumn('dyn', c.key, w) });
+    attachColResize(th, colEls[3 + i], { onLive: applyTableWidth, onCommit: (w) => handlers.onResizeColumn('dyn', c.key, w) });
     trh.appendChild(th);
   });
 
@@ -421,7 +461,6 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   const draft = buildRowTr({ id: DRAFT_ROW_ID }, visibleColumns, handlers, true, resizeCtx);
   tbody.appendChild(draft.el);
   roleCells.push(draft.roleCell);
-  linkCells.push(draft.linkCell);
 
   if (rows.length === 0) {
     // A one-time nudge under the draft row, the first time the table is
@@ -441,12 +480,56 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
     const built = buildRowTr(row, visibleColumns, handlers, false, resizeCtx);
     tbody.appendChild(built.el);
     roleCells.push(built.roleCell);
-    linkCells.push(built.linkCell);
   });
 
   table.appendChild(tbody);
   wrapEl.appendChild(table);
   applyStickyOffsets();
+}
+
+// The row's buttons as a 2x2 grid: star and copy on the first line, hide and
+// delete on the second. MIN_ROW_HEIGHT (storage.js) is what keeps both lines
+// from being clipped.
+function buildActionsGrid(row, handlers) {
+  const grid = h('div', { class: 'rowActionsGrid' });
+  grid.appendChild(buildStarButton(row, handlers));
+
+  const copyBtn = h('button', {
+    class: 'rowCopyBtn',
+    title: 'Copy opportunity as text',
+    'aria-label': 'Copy opportunity as text',
+  });
+  copyBtn.innerHTML = COPY_ICON_SVG;
+  copyBtn.addEventListener('click', async () => {
+    const ok = await handlers.onCopyRow(row);
+    // Swap the icon for a check (or leave a failure hint in the tooltip)
+    // for a moment, instead of a popup.
+    copyBtn.innerHTML = ok ? CHECK_ICON_SVG : COPY_ICON_SVG;
+    copyBtn.classList.toggle('done', ok);
+    copyBtn.title = ok ? 'Copied!' : "Couldn't copy";
+    setTimeout(() => {
+      copyBtn.innerHTML = COPY_ICON_SVG;
+      copyBtn.classList.remove('done');
+      copyBtn.title = 'Copy opportunity as text';
+    }, 1500);
+  });
+  grid.appendChild(copyBtn);
+
+  const hideBtn = h('button', {
+    class: 'rowHideBtn' + (row.hidden ? ' active' : ''),
+    title: row.hidden ? 'Show opportunity' : 'Hide opportunity',
+    'aria-label': row.hidden ? 'Show opportunity' : 'Hide opportunity',
+  });
+  hideBtn.innerHTML = row.hidden ? EYE_OFF_ICON_SVG : EYE_ICON_SVG;
+  hideBtn.addEventListener('click', () => handlers.onToggleRowHidden(row.id));
+  grid.appendChild(hideBtn);
+
+  const delBtn = h('button', { class: 'rowMenuBtn', title: 'Delete opportunity', 'aria-label': 'Delete opportunity' });
+  delBtn.innerHTML =
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>';
+  delBtn.addEventListener('click', () => handlers.onDeleteRow(row));
+  grid.appendChild(delBtn);
+  return grid;
 }
 
 // resizeCtx carries what every row needs to resize columns exactly the same
@@ -456,16 +539,17 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
 // gets its own resize handle, all driving the same <col>/<tr>, so you can
 // drag a column's width or a row's height from anywhere along it.
 function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
-  const rowHeight = row.rowHeight || DEFAULT_ROW_HEIGHT;
+  // Never shorter than the action buttons need, whatever height was saved.
+  const rowHeight = Math.max(MIN_ROW_HEIGHT, row.rowHeight || DEFAULT_ROW_HEIGHT);
   const clampLines = clampLinesFor(rowHeight);
   const tr = h('tr', { class: (isDraft ? 'draftRow' : '') + (!isDraft && row.hidden ? ' rowHidden' : '') + (!isDraft && row.starred ? ' rowStarred' : '') });
   tr.style.height = rowHeight + 'px';
 
   const rowCells = []; // every <td> in this row, for the row-resize pass below
 
-  const chatSelectTd = buildChatSelectCell(row, handlers, isDraft);
-  tr.appendChild(chatSelectTd);
-  rowCells.push(chatSelectTd);
+  const moveTd = buildMoveCell(row, handlers, isDraft);
+  tr.appendChild(moveTd);
+  rowCells.push(moveTd);
 
   const companyTd = h('td', { class: 'fixedCol company' });
   companyTd.appendChild(buildTextCell(row.id, '__company__', row.company || '', clampLines, handlers));
@@ -485,34 +569,17 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
   tr.appendChild(roleTd);
   rowCells.push(roleTd);
 
-  const linkTd = h('td', { class: 'fixedCol link' });
-  const linkVal = row.link || '';
-  // The icon sits beside the text, so THIS wrapper is the flex row - not the
-  // td itself. .cell needs to stay display:-webkit-box, untouched, for its
-  // own line-clamp truncation to work; making the td a flex container would
-  // turn .cell into a flex item instead, which silently breaks line-clamp
-  // (the text then overflows past the clamped height instead of truncating).
-  const linkRow = h('div', { class: 'linkCellRow' });
-  linkRow.appendChild(buildTextCell(row.id, '__link__', linkVal, clampLines, handlers));
-  if (looksLikeUrl(linkVal)) {
-    const open = linkOpenIcon();
-    open.title = 'Open link';
-    open.addEventListener('click', (e) => {
-      e.stopPropagation();
-      window.open(linkVal, '_blank', 'noopener,noreferrer');
-    });
-    linkRow.appendChild(open);
-  }
-  linkTd.appendChild(linkRow);
-  attachColResize(linkTd, resizeCtx.colEls[3], { onLive: resizeCtx.applyTableWidth, onCommit: (w) => handlers.onResizeColumn('link', null, w) });
-  tr.appendChild(linkTd);
-  rowCells.push(linkTd);
-
   visibleColumns.forEach((c, i) => {
     const val = (row.fields && row.fields[c.key]) || '';
     const td = h('td');
-    td.appendChild(buildTextCell(row.id, c.key, val, clampLines, handlers));
-    attachColResize(td, resizeCtx.colEls[4 + i], {
+    const sug = row.suggestions && row.suggestions[c.key];
+    const meta = {
+      auto: !!(row.autoFilled && row.autoFilled[c.key]),
+      suggestion: sug || null,
+      pendingInRow: row.suggestions ? Object.keys(row.suggestions).length : 0,
+    };
+    td.appendChild(c.type === 'link' ? buildLinkCell(row.id, c.key, val, clampLines, handlers, meta) : buildTextCell(row.id, c.key, val, clampLines, handlers, meta));
+    attachColResize(td, resizeCtx.colEls[3 + i], {
       onLive: resizeCtx.applyTableWidth,
       onCommit: (w) => handlers.onResizeColumn('dyn', c.key, w),
     });
@@ -521,45 +588,7 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
   });
 
   const actTd = h('td', { class: 'colActions' });
-  if (!isDraft) {
-    actTd.appendChild(buildStarButton(row, handlers));
-
-    const copyBtn = h('button', {
-      class: 'rowCopyBtn',
-      title: 'Copy opportunity as text',
-      'aria-label': 'Copy opportunity as text',
-    });
-    copyBtn.innerHTML = COPY_ICON_SVG;
-    copyBtn.addEventListener('click', async () => {
-      const ok = await handlers.onCopyRow(row);
-      // Swap the icon for a check (or leave a failure hint in the tooltip)
-      // for a moment, instead of a popup.
-      copyBtn.innerHTML = ok ? CHECK_ICON_SVG : COPY_ICON_SVG;
-      copyBtn.classList.toggle('done', ok);
-      copyBtn.title = ok ? 'Copied!' : "Couldn't copy";
-      setTimeout(() => {
-        copyBtn.innerHTML = COPY_ICON_SVG;
-        copyBtn.classList.remove('done');
-        copyBtn.title = 'Copy opportunity as text';
-      }, 1500);
-    });
-    actTd.appendChild(copyBtn);
-
-    const hideBtn = h('button', {
-      class: 'rowHideBtn' + (row.hidden ? ' active' : ''),
-      title: row.hidden ? 'Show opportunity' : 'Hide opportunity',
-      'aria-label': row.hidden ? 'Show opportunity' : 'Hide opportunity',
-    });
-    hideBtn.innerHTML = row.hidden ? EYE_OFF_ICON_SVG : EYE_ICON_SVG;
-    hideBtn.addEventListener('click', () => handlers.onToggleRowHidden(row.id));
-    actTd.appendChild(hideBtn);
-
-    const delBtn = h('button', { class: 'rowMenuBtn', title: 'Delete opportunity', 'aria-label': 'Delete opportunity' });
-    delBtn.innerHTML =
-      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2m3 0-1 14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2L4 6"/></svg>';
-    delBtn.addEventListener('click', () => handlers.onDeleteRow(row));
-    actTd.appendChild(delBtn);
-  }
+  if (!isDraft) actTd.appendChild(buildActionsGrid(row, handlers));
   tr.appendChild(actTd);
   rowCells.push(actTd);
 
@@ -568,7 +597,7 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
   // one (see createRowFromDraft in rowsAndColumns.js).
   if (!isDraft) rowCells.forEach((td) => attachRowResize(td, tr, row.id, handlers));
 
-  return { el: tr, roleCell: roleTd, linkCell: linkTd };
+  return { el: tr, roleCell: roleTd };
 }
 
 // value is optional: pass it when the cell's own text needs to catch up

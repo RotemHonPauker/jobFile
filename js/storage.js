@@ -1,32 +1,32 @@
 // localStorage-backed config: Gemini API key, the table's custom-column
-// schema, the tab/group each column belongs to, text direction, and which
-// side the chat panels dock to.
-// All small, so (unlike rows/chats/documents in js/db.js) they don't need
-// async storage.
+// schema, the tab/group each column belongs to, and text direction.
+// All small, so (unlike the rows in js/db.js) they don't need async storage.
 
 const LS_API_KEY = 'jobfile.geminiApiKey';
 const LS_COLUMNS = 'jobfile.columns';
 const LS_GROUPS = 'jobfile.groups';
 const LS_ACTIVE_GROUP = 'jobfile.activeGroup';
 const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl'
-const LS_PANEL_SIDE = 'jobfile.panelSide'; // 'left' | 'right'
 const LS_FIXED_WIDTHS = 'jobfile.fixedColWidths';
 const LS_SORT = 'jobfile.sort';
-const LS_PANEL_WIDTH = 'jobfile.panelWidth';
 
 // How many columns a single tab/group may hold, enforced in the UI.
 export const MAX_COLUMNS_PER_GROUP = 7;
 
-// How a dynamic column's values are compared when sorting (table.js). Fixed
-// fields (company/role/link) are always 'text' - only user-defined columns
-// get to pick a type, via the column header menu.
-export const COLUMN_TYPES = ['text', 'date', 'number'];
+// A dynamic column's type: how its values are compared when sorting, and
+// (for 'link') whether its cells get an "open link" icon. Fixed fields
+// (company/role) are always 'text' - only user-defined columns get to pick a
+// type, via the column header menu.
+export const COLUMN_TYPES = ['text', 'date', 'number', 'link'];
 export const DEFAULT_COLUMN_TYPE = 'text';
 
 // A column's/row's size when the user hasn't dragged it to something else
 // yet (see table.js's column/row resize handles).
 export const DEFAULT_COL_WIDTH = 170;
-export const DEFAULT_ROW_HEIGHT = 44;
+// Every row has to be tall enough for the two rows of action buttons in its
+// last cell (see buildActionsCell in table.js), so that is also the default.
+export const MIN_ROW_HEIGHT = 60;
+export const DEFAULT_ROW_HEIGHT = MIN_ROW_HEIGHT;
 
 // Muted hues used to tint a tab's own button and its columns' headers (only
 // there - the table body itself stays neutral). Cycled in creation order;
@@ -40,8 +40,8 @@ export const GROUP_COLOR_PALETTE = [
   '#c2446e', '#4a8f3c', '#64748b', '#8a6d4b',
 ];
 
-// "company", "role" and "link" are fixed fields on every row (always shown,
-// not part of this list, not assigned to a group). These are the free-form
+// "company" and "role" are fixed fields on every row (always shown, not part
+// of this list, not assigned to a group). These are the free-form
 // extra columns, each one assigned to a tab via its "group" id.
 const DEFAULT_GROUP_ID = 'general';
 export const DEFAULT_GROUPS = [{ id: DEFAULT_GROUP_ID, name: 'General', color: GROUP_COLOR_PALETTE[0] }];
@@ -167,11 +167,11 @@ export function setActiveGroup(groupId) {
   }
 }
 
-// Widths of the columns that aren't part of the group system: the star
-// toggle and the three always-visible fixed fields. Resizable the same way
+// Widths of the columns that aren't part of the group system: the row-move
+// column and the two always-visible fixed fields. Resizable the same way
 // as any other column (see table.js) but stored separately since they're
 // not entries in the columns array.
-const DEFAULT_FIXED_WIDTHS = { star: 36, company: 150, role: 160, link: 170 };
+const DEFAULT_FIXED_WIDTHS = { star: 36, company: 150, role: 160 };
 
 export function getFixedColWidths() {
   try {
@@ -193,7 +193,7 @@ export function saveFixedColWidths(widths) {
 }
 
 // Which field the table is sorted by (a column key, or one of the fixed
-// '__company__'/'__role__'/'__link__' field keys) and which direction - one
+// '__company__'/'__role__' field keys) and which direction - one
 // sort for the whole table, independent of which tab is active, since tabs
 // only switch which dynamic columns show, not which rows exist.
 const DEFAULT_SORT = { key: null, dir: 'asc' };
@@ -231,46 +231,6 @@ export function getDirection() {
 export function setDirection(dir) {
   try {
     localStorage.setItem(LS_DIRECTION, dir === 'rtl' ? 'rtl' : 'ltr');
-  } catch {
-    /* ignore */
-  }
-}
-
-export function getPanelSide() {
-  try {
-    return localStorage.getItem(LS_PANEL_SIDE) || 'right';
-  } catch {
-    return 'right';
-  }
-}
-
-export function setPanelSide(side) {
-  try {
-    localStorage.setItem(LS_PANEL_SIDE, side === 'left' ? 'left' : 'right');
-  } catch {
-    /* ignore */
-  }
-}
-
-// The chat panel column's width, dragged via the splitter between it and
-// the table (see initPanelResize in chat.js) - independent of panel side.
-export const DEFAULT_PANEL_WIDTH = 340;
-export const MIN_PANEL_WIDTH = 280;
-export const MAX_PANEL_WIDTH = 720;
-
-export function getPanelWidth() {
-  try {
-    const raw = parseInt(localStorage.getItem(LS_PANEL_WIDTH), 10);
-    if (!raw || Number.isNaN(raw)) return DEFAULT_PANEL_WIDTH;
-    return Math.min(MAX_PANEL_WIDTH, Math.max(MIN_PANEL_WIDTH, raw));
-  } catch {
-    return DEFAULT_PANEL_WIDTH;
-  }
-}
-
-export function savePanelWidth(widthPx) {
-  try {
-    localStorage.setItem(LS_PANEL_WIDTH, String(Math.round(widthPx)));
   } catch {
     /* ignore */
   }

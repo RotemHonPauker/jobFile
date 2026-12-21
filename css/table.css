@@ -1,34 +1,7 @@
-/* The opportunities table body: split layout (table beside the chat panel),
-   sticky fixed columns, rows, the star toggle, cell text and its row-height
+/* The opportunities table body: sticky fixed columns, rows, the star toggle, cell text and its row-height
    clamping, the inline cell editor, and the column / row resize handles.
    The tab bar and column headers are in tableHeader.css; the column, cell
    and tab menus in tableMenus.css. */
-/* ---------- split layout: table on one side, chat panels on the other ---------- */
-/* .side-left reverses the row so .panelsLayer (last in the DOM - see
-   index.html) appears first instead, without touching the DOM order
-   itself - see initPanelResize in chat.js for the matching drag-direction
-   flip. */
-.splitLayout{
-  flex:1 1 auto;
-  display:flex;
-  min-height:0;
-  overflow:hidden;
-}
-.splitLayout.side-left{
-  flex-direction:row-reverse;
-}
-.panelResizeHandle{
-  flex:0 0 auto;
-  width:6px;
-  cursor:col-resize;
-  background:transparent;
-  position:relative;
-}
-.panelResizeHandle:hover,
-.panelResizeHandle.dragging{
-  background:var(--accent-soft);
-}
-
 /* ---------- main layout: table ---------- */
 .mainLayout{
   flex:1 1 auto;
@@ -108,43 +81,6 @@ table.track thead th.fixedCol.star{
   padding:0;
   text-align:center;
 }
-/* The "New chat"/"Start chat (N)" button - icon-only, since the column
-   itself is only as wide as the checkboxes below it (see table.js); the
-   count shows as a small badge instead of text. */
-.newChatHeaderBtn{
-  position:relative;
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  width:30px;
-  height:30px;
-  border:none;
-  background:var(--accent);
-  border-radius:9px;
-  color:var(--accent-ink);
-  cursor:pointer;
-}
-.newChatHeaderBtn:hover{
-  background:color-mix(in srgb, var(--accent) 85%, #000);
-}
-.newChatBadge{
-  position:absolute;
-  top:-3px;
-  inset-inline-end:-3px;
-  min-width:14px;
-  height:14px;
-  padding:0 3px;
-  border-radius:7px;
-  background:var(--surface);
-  color:var(--accent);
-  box-shadow:0 0 0 1px var(--accent);
-  font-size:10px;
-  font-weight:700;
-  line-height:14px;
-  text-align:center;
-  box-sizing:border-box;
-}
-
 /* The icon-beside-text layout lives on this inner wrapper, not the td
    itself - .cell needs to stay a plain -webkit-box for its own line-clamp
    truncation to work, which a flex td would silently break (see table.js). */
@@ -195,8 +131,8 @@ table.track tbody tr.rowStarred:hover td.fixedCol{
 }
 /* ---------- the star toggle ---------- */
 .starBtn{
-  width:30px;
-  height:30px;
+  width:28px;
+  height:28px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
@@ -265,9 +201,18 @@ table.track tbody tr.rowStarred:hover td.fixedCol{
 table.track tbody td.colActions{
   width:1%;
   white-space:nowrap;
-  text-align:end;
+  text-align:center;
   padding:0 6px;
   position:relative;
+}
+/* The four buttons as two lines of two. Must stay within MIN_ROW_HEIGHT
+   (storage.js): 2 x 28px + the 2px gap = 58px. */
+.rowActionsGrid{
+  display:grid;
+  grid-template-columns:repeat(2, 28px);
+  grid-auto-rows:28px;
+  gap:2px;
+  justify-content:center;
 }
 .rowMenuBtn,
 .rowCopyBtn,
@@ -275,24 +220,13 @@ table.track tbody td.colActions{
   background:transparent;
   border:none;
   color:var(--text-dim);
-  width:30px;
-  height:30px;
+  width:28px;
+  height:28px;
   border-radius:8px;
   display:inline-flex;
   align-items:center;
   justify-content:center;
   vertical-align:middle;
-}
-.rowHideBtn,
-.rowCopyBtn{
-  margin-inline-end:2px;
-}
-.rowChatSelect{
-  width:16px;
-  height:16px;
-  vertical-align:middle;
-  cursor:pointer;
-  accent-color:var(--accent);
 }
 .rowMenuBtn:hover{
   background:var(--surface-2);
@@ -401,7 +335,7 @@ table.track thead th.resizableCol:not(.fixedCol){
 }
 /* Same story as .colResizeHandle: the drag overlay in table.js handles the
    cursor and text-selection suppression, not a CSS class on <body>. */
-/* Checkbox + stacked move arrows share the narrow leftmost cell. */
+/* The stacked move arrows in the narrow leftmost cell. */
 .rowSelectBox{
   display:flex;
   align-items:center;

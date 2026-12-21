@@ -1,5 +1,5 @@
-/* Every modal overlay: add-opportunity, new-chat, edit-links, settings
-   (columns/tabs/direction/panel-side), confirm, API key, and the shared
+/* Every modal overlay: settings (text direction, API key, Excel
+   export/import), the import column-mapping step, confirm, API key, and the shared
    row-picker used by a couple of them. */
 /* ---------- modals ---------- */
 .modalOverlay{

@@ -42,11 +42,11 @@ table.track thead th .colSortBtn.active,
   color:var(--accent);
 }
 table.track thead th.fixedCol.company{
-  inset-inline-start:56px;
+  inset-inline-start:64px;
 }
-/* .role and .link headers get inset-inline-start set inline by table.js,
-   since those two columns are user-resizable and so is everything before
-   them - a fixed CSS offset would drift out of sync the moment you drag. */
+/* The .role header gets inset-inline-start set inline by table.js, since
+   the company column before it is user-resizable - a fixed CSS offset would
+   drift out of sync the moment you drag. */
 table.track tbody td{
   padding:0;
   border-bottom:1px solid var(--border);
@@ -55,7 +55,7 @@ table.track tbody td{
   overflow:hidden;
   /* A positioning context for the column/row resize handles every cell now
      carries (not just the header cell and the actions cell) - .fixedCol's
-     own position:sticky below wins over this for company/role/link/star,
+     own position:sticky below wins over this for company/role/star,
      since it's more specific, so this only actually matters for the rest. */
   position:relative;
 }
@@ -74,14 +74,11 @@ table.track tbody td.fixedCol.star{
   text-align:center;
 }
 table.track tbody td.fixedCol.company{
-  inset-inline-start:56px;
+  inset-inline-start:64px;
   font-weight:600;
 }
 table.track tbody td.fixedCol.role{
   font-weight:500;
-}
-table.track tbody td.fixedCol.link{
-  font-weight:400;
 }
 
 /* ---------- tabs (groups), each tinted with its own color ---------- */
@@ -92,8 +89,7 @@ table.track tbody td.fixedCol.link{
   align-items:center;
   margin-bottom:10px;
 }
-/* Settings - first in the tabs row, since there's no header bar anymore
-   (see index.html). Solid border (vs. .groupTabAdd's dashed one below)
+/* Settings - first in the tabs row (the top bar only holds the brand). Solid border (vs. .groupTabAdd's dashed one below)
    sets it apart as a different kind of action from the tabs themselves. */
 .settingsTabBtn{
   flex:0 0 auto;
@@ -237,7 +233,7 @@ table.track thead th.colHeader:hover{
   text-overflow:ellipsis;
   white-space:nowrap;
 }
-/* Company/Role/Link's label is a plain span, not the rename button
+/* Company/Role's label is a plain span, not the rename button
    .colHeaderLabel usually is - it has no click behavior of its own now, so
    it shouldn't look clickable. */
 .colHeaderLabel.fixedHeaderLabel{

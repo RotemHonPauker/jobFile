@@ -1,4 +1,4 @@
-/* Design tokens (light/dark), resets, and the topbar/buttons used everywhere. */
+/* Design tokens (light/dark), resets, the top bar and the buttons used everywhere. */
 :root{
   --bg:#f4f2ee;
   --surface:#ffffff;
@@ -15,7 +15,6 @@
   --radius:14px;
   --font-display:'Rubik',system-ui,sans-serif;
   --font-body:'Rubik',system-ui,sans-serif;
-  --panel-w:340px;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -160,10 +159,10 @@ a{
   display:none;
 }
 /* A flex column, not just block: the topbar keeps its own height and
-   .splitLayout (table + chat panels) stretches to fill everything under
-   it - without this, .splitLayout's own flex:1 has no flex parent to grow
-   against, and the whole app shrinks to fit its content instead of filling
-   the viewport. */
+   .mainLayout (the table) stretches to fill everything under it - without
+   this, .mainLayout's own flex:1 has no flex parent to grow against, and
+   the whole app shrinks to fit its content instead of filling the
+   viewport. */
 #appRoot{
   display:flex;
   flex-direction:column;
@@ -197,4 +196,37 @@ a{
   font-size:14px;
   color:var(--text-dim);
   line-height:1.5;
+}
+
+/* ---------------- top bar: the brand ---------------- */
+/* direction:ltr keeps the logo on the left and the text beside it, whatever
+   direction the table is set to - the brand is English-only. */
+.topBar{
+  direction:ltr;
+  flex:0 0 auto;
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:12px 20px;
+  border-bottom:1px solid var(--border);
+}
+.brandLogo{
+  flex:0 0 auto;
+  display:flex;
+}
+.brandText{
+  min-width:0;
+}
+.brandName{
+  font-family:var(--font-display);
+  font-size:18px;
+  font-weight:600;
+  line-height:1.1;
+  color:var(--text);
+}
+.brandTagline{
+  margin-top:3px;
+  font-size:12px;
+  line-height:1.3;
+  color:var(--text-dim);
 }

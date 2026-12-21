@@ -1,12 +1,7 @@
 // IndexedDB wrapper: a single store -
-//   rows   one per job opportunity (company + role + link + custom fields)
+//   rows   one per job opportunity (company + role + custom fields)
 // Local-only, single device - same pattern Fraza uses for its phrases store.
 // No server, no sync: this data lives only in this browser.
-//
-// Chats are intentionally NOT stored here (see js/state.js): a chat only ever
-// lives in memory while its panel is open. What's worth keeping from a
-// conversation goes into a row's fields via "Update table from this chat" -
-// that's the one durable record of it.
 
 const DB_NAME = 'jobfile';
 const DB_VERSION = 2;
@@ -27,8 +22,7 @@ function openDb() {
         store.createIndex('createdAt', 'createdAt', { unique: false });
       }
       // Older versions of this app saved chats and attached documents here
-      // too. Chats are now never persisted (ephemeral by design) and
-      // documents were dropped entirely, so those stores - and whatever old
+      // too. Both were dropped entirely, so those stores - and whatever old
       // data is in them - are removed on upgrade.
       if (db.objectStoreNames.contains(STORE_CHATS_LEGACY)) db.deleteObjectStore(STORE_CHATS_LEGACY);
       if (db.objectStoreNames.contains(STORE_DOCS_LEGACY)) db.deleteObjectStore(STORE_DOCS_LEGACY);

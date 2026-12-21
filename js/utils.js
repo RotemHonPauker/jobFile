@@ -52,3 +52,19 @@ export function rowLabel(row) {
   if (company && role) return company + ' — ' + role;
   return company || role || '(untitled)';
 }
+
+// A small message at the bottom of the screen that fades after a moment.
+let toastTimer = null;
+export function showToast(text, ms = 4500) {
+  let el = document.getElementById('toast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'toast';
+    el.className = 'toast';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
+}

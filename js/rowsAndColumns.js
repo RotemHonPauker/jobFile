@@ -8,33 +8,18 @@ import { saveColumns, saveGroups, setActiveGroup, MAX_COLUMNS_PER_GROUP, saveFix
 import { newId, rowLabel } from './utils.js';
 import { flashCellFor, DRAFT_ROW_ID } from './table.js';
 import { askConfirm } from './modals.js';
+import { openAutoFillSettings, runAutoFill, clearAutoMarks, touchAutoFilled, acceptSuggestion, discardSuggestion, acceptAllSuggestions } from './autoFill.js';
 import { state } from './state.js';
 import { sortedRows, renderTableOnly, renderAll, openSettingsModal } from './app.js';
-import { toggleChatSelect, startNewChat } from './chat.js';
 
 /* ---------------- rows (opportunities): load / persist ---------------- */
 export async function loadRows() {
   state.rows = await getAllRows();
-  // One-time migration: older versions stored the job link as a regular
-  // column (fields.link) before it became a fixed field like company/role.
-  for (const row of state.rows) {
-    if (!row.link && row.fields && row.fields.link) {
-      row.link = row.fields.link;
-      delete row.fields.link;
-      await putRow(row);
-    }
-  }
 }
 
 async function removeRow(row) {
   await dbDeleteRow(row.id);
   state.rows = state.rows.filter((r) => r.id !== row.id);
-  // unlink from any open chats that referenced it (the chat itself stays open)
-  for (const c of state.chats) {
-    if (c.linkedRowIds && c.linkedRowIds.includes(row.id)) {
-      c.linkedRowIds = c.linkedRowIds.filter((id) => id !== row.id);
-    }
-  }
   renderAll();
 }
 
@@ -48,10 +33,9 @@ async function createRowFromDraft(colKey, value) {
   // createdAt one below the current minimum puts the row first - and keeps
   // it first after a reload.
   const minCreated = state.rows.length ? Math.min(...state.rows.map((r) => r.createdAt || 0)) : Date.now();
-  const row = { id: newId('r'), company: '', role: '', link: '', fields: {}, createdAt: minCreated - 1 };
+  const row = { id: newId('r'), company: '', role: '', fields: {}, createdAt: minCreated - 1 };
   if (colKey === '__company__') row.company = value;
   else if (colKey === '__role__') row.role = value;
-  else if (colKey === '__link__') row.link = value;
   else row.fields[colKey] = value;
   await putRow(row);
   state.rows.unshift(row);
@@ -64,15 +48,18 @@ async function saveRowField(rowId, colKey, value) {
   if (!row) return;
   if (colKey === '__company__') row.company = value;
   else if (colKey === '__role__') row.role = value;
-  else if (colKey === '__link__') row.link = value;
   else row.fields[colKey] = value;
+  // Typing into a cell settles whatever auto-fill left on it (its dot, or a
+  // suggestion waiting there).
+  const hadMarks = clearAutoMarks(row, colKey);
   await putRow(row);
-  // Company/role/link need the full table re-render anyway - their values
-  // also show up elsewhere (chat labels for the first two; the "open link"
-  // icon beside the cell for the third, which only a real render adds or
-  // removes). Everything else (every dynamic column) is cheaper: just push
-  // the new text into that one cell instead of rebuilding the whole table.
-  if (colKey === '__company__' || colKey === '__role__' || colKey === '__link__') {
+  // Company and role get a full re-render (a sort on them can move the row).
+  // Everything else (every dynamic column) is cheaper: just push the new
+  // text into that one cell instead of rebuilding the whole table - except
+  // a link column, whose "open link" icon only a real render adds or
+  // removes.
+  const col = state.columns.find((c) => c.key === colKey);
+  if (colKey === '__company__' || colKey === '__role__' || (col && col.type === 'link') || hadMarks) {
     renderAll();
     flashCellFor(rowId, colKey);
   } else {
@@ -155,7 +142,7 @@ async function resizeRow(rowId, heightPx) {
   // text clamping live while dragging; this just makes it stick.
 }
 
-// kind: 'company' | 'role' | 'link' | 'dyn'. key is the column key, only
+// kind: 'company' | 'role' | 'dyn'. key is the column key, only
 // used (and required) for 'dyn'.
 function resizeColumn(kind, key, widthPx) {
   if (kind === 'dyn') {
@@ -171,10 +158,10 @@ function resizeColumn(kind, key, widthPx) {
 }
 
 // Builds one plain-text block for a row: every column from every tab, fixed
-// columns first, then tabs and their columns in their on-screen order. Each
-// non-empty field is the column name and a colon, with the content on the next line; empty fields are skipped so they
-// don't cost tokens when the text is pasted into an outside chat. The chat
-// conversation is deliberately not included.
+// columns (company, role) first, then tabs and their columns in their on-screen order. Each
+// non-empty field is the column name and a colon, with the content on the
+// next line; empty fields are skipped so they don't cost tokens when the
+// text is pasted into an outside chat.
 async function copyRowAsText(row) {
   const lines = [];
   const add = (label, value) => {
@@ -183,7 +170,6 @@ async function copyRowAsText(row) {
   };
   add('Company', row.company);
   add('Role', row.role);
-  add('Link', row.link);
   const groupOrder = state.groups.map((g) => g.id);
   const dynamic = state.columns
     .map((c, i) => ({ c, i }))
@@ -224,10 +210,14 @@ export const tableHandlers = {
   canMoveRow: (rowId, dir) => visibleNeighbor(rowId, dir) !== null,
   onMoveRow: moveRow,
   onToggleRowHidden: toggleRowHidden,
-  isChatSelected: (rowId) => state.selectedChatRowIds.has(rowId),
-  onToggleChatSelect: toggleChatSelect,
-  onNewChat: startNewChat,
   onOpenSettings: openSettingsModal,
+  onOpenAutoFillSettings: openAutoFillSettings,
+  onAutoFillRow: runAutoFill,
+  autoFillBusyRowId: () => state.autoFillRowId,
+  onTouchAutoFilled: touchAutoFilled,
+  onAcceptSuggestion: acceptSuggestion,
+  onDiscardSuggestion: discardSuggestion,
+  onAcceptAllSuggestions: acceptAllSuggestions,
   onResizeColumn: resizeColumn,
   onResizeRow: resizeRow,
   onMoveColumnInGroup: moveColumnInGroup,
@@ -286,7 +276,7 @@ export const tableHandlers = {
     const ok = await askConfirm(
       'Delete opportunity',
       'Delete "' + rowLabel(row) + '"?',
-      'It will be removed from any open chats linked to it.'
+      "This can't be undone."
     );
     if (ok) removeRow(row);
   },
@@ -396,6 +386,19 @@ function nextAutoColumnName(groupId) {
 function persistColumns() {
   saveColumns(state.columns);
   renderTableOnly();
+}
+
+// Auto-fill settings of one column (see autoFill.js): `autoFillPrompt`
+// is the guidelines text, `autoFill` whether the column takes part. A column
+// can't take part without a prompt. Saved to storage only - nothing on screen
+// depends on these yet, so no re-render.
+export function setColumnAutoFill(key, { prompt, enabled }) {
+  const idx = state.columns.findIndex((c) => c.key === key);
+  if (idx === -1) return;
+  const text = String(prompt == null ? state.columns[idx].autoFillPrompt || '' : prompt);
+  const on = enabled == null ? !!state.columns[idx].autoFill : !!enabled;
+  state.columns[idx] = { ...state.columns[idx], autoFillPrompt: text, autoFill: on && text.trim().length > 0 };
+  saveColumns(state.columns);
 }
 
 function persistGroups() {

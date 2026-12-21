@@ -2,9 +2,7 @@
 // Fraza uses for its Supabase/Gemini keys).
 // Adding an opportunity itself has no modal of its own - it happens by
 // typing straight into the table's own draft row (see DRAFT_ROW_ID in
-// table.js and createRowFromDraft in rowsAndColumns.js). Starting a chat, and choosing
-// which rows it's about, has no modal either - it's the table's checkboxes
-// (see toggleChatSelect and startNewChat in chat.js).
+// table.js and createRowFromDraft in rowsAndColumns.js).
 
 import { testApiKey } from './gemini.js';
 import { setApiKey } from './storage.js';

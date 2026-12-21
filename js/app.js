@@ -1,18 +1,17 @@
 // Boot and glue: start-up, sorting, the top-level render functions, the
 // settings modal, and Excel export / import. Row and column editing lives in
-// rowsAndColumns.js, chats in chat.js; shared state in state.js.
+// rowsAndColumns.js; shared state in state.js.
 
 import { clearRows, putAllRows } from './db.js';
 import { exportToExcel, readWorkbookFile, planImport, finalizeImport, countsByDestination, hasOverflow } from './exportImport.js';
-import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getPanelSide, setPanelSide, getPanelWidth, getFixedColWidths, getSort, DEFAULT_COLUMN_TYPE } from './storage.js';
+import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getFixedColWidths, getSort, DEFAULT_COLUMN_TYPE } from './storage.js';
 import { fmtErr } from './utils.js';
 import { renderTable, initCellEditor } from './table.js';
 import { initColMenu, initTabMenu, initCellContextMenu } from './tableMenus.js';
-import { initReviewModal } from './reviewModal.js';
 import { askConfirm, initConfirmModal, initApiKeyModal, openApiKeyModal } from './modals.js';
 import { state } from './state.js';
 import { loadRows, tableHandlers } from './rowsAndColumns.js';
-import { renderPanelsOnly, initPanelResize } from './chat.js';
+import { initAutoFillSettings } from './autoFill.js';
 
 /* ---------------- sorting ---------------- */
 
@@ -21,14 +20,13 @@ import { renderPanelsOnly, initPanelResize } from './chat.js';
 function valueForSortKey(row, key) {
   if (key === '__company__') return row.company || '';
   if (key === '__role__') return row.role || '';
-  if (key === '__link__') return row.link || '';
   return (row.fields && row.fields[key]) || '';
 }
 
 // Fixed fields are always plain text; a dynamic column's type comes from
 // its own column definition.
 function typeForSortKey(key) {
-  if (key === '__company__' || key === '__role__' || key === '__link__') return 'text';
+  if (key === '__company__' || key === '__role__') return 'text';
   const col = state.columns.find((c) => c.key === key);
   return (col && col.type) || DEFAULT_COLUMN_TYPE;
 }
@@ -57,8 +55,8 @@ function compareRows(a, b, key, type, dir) {
   if (ra.valid !== rb.valid) return ra.valid ? -1 : 1; // invalid always last
   if (!ra.valid) return 0; // both invalid - keep their relative order
   let cmp;
-  if (type === 'text') cmp = ra.text.localeCompare(rb.text, undefined, { sensitivity: 'base' });
-  else cmp = ra.n - rb.n;
+  if (type === 'number' || type === 'date') cmp = ra.n - rb.n;
+  else cmp = ra.text.localeCompare(rb.text, undefined, { sensitivity: 'base' });
   return dir === 'desc' ? -cmp : cmp;
 }
 
@@ -95,14 +93,12 @@ export function renderTableOnly() {
     state.activeGroup,
     state.fixedColWidths,
     state.sort,
-    state.selectedChatRowIds.size,
     tableHandlers
   );
 }
 
 export function renderAll() {
   renderTableOnly();
-  renderPanelsOnly();
 }
 
 // Called from tableHandlers.onOpenSettings - the settings button now lives
@@ -123,28 +119,17 @@ function initSettingsModal() {
 
   document.getElementById('dirLtrBtn').addEventListener('click', () => applyDirection('ltr'));
   document.getElementById('dirRtlBtn').addEventListener('click', () => applyDirection('rtl'));
-  document.getElementById('panelLeftBtn').addEventListener('click', () => applyPanelSide('left'));
-  document.getElementById('panelRightBtn').addEventListener('click', () => applyPanelSide('right'));
 }
 
 function syncSettingsControls() {
   document.getElementById('dirLtrBtn').classList.toggle('active', state.direction === 'ltr');
   document.getElementById('dirRtlBtn').classList.toggle('active', state.direction === 'rtl');
-  document.getElementById('panelLeftBtn').classList.toggle('active', state.panelSide === 'left');
-  document.getElementById('panelRightBtn').classList.toggle('active', state.panelSide === 'right');
 }
 
 function applyDirection(dir) {
   state.direction = dir;
   setDirection(dir);
   document.documentElement.setAttribute('dir', dir);
-  syncSettingsControls();
-  renderAll();
-}
-
-function applyPanelSide(side) {
-  state.panelSide = side;
-  setPanelSide(side);
   syncSettingsControls();
   renderAll();
 }
@@ -309,10 +294,9 @@ async function boot() {
   initTabMenu();
   initCellContextMenu();
   initConfirmModal();
-  initReviewModal();
   initSettingsModal();
+  initAutoFillSettings();
   initDataSettings();
-  initPanelResize();
   initApiKeyModal((key) => {
     state.apiKey = key;
   });
@@ -327,8 +311,6 @@ async function boot() {
     : '';
   state.apiKey = getApiKey();
   state.direction = getDirection();
-  state.panelSide = getPanelSide();
-  state.panelWidth = getPanelWidth();
   state.fixedColWidths = getFixedColWidths();
   state.sort = getSort();
   document.documentElement.setAttribute('dir', state.direction);
