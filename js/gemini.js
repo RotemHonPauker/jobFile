@@ -3,6 +3,8 @@
 //
 // If Google renames/retires this model by the time you read this, this is the
 // only line to change:
+import { CHAT_SYSTEM_INSTRUCTION } from './prompts.js';
+
 const MODEL = 'gemini-3.6-flash';
 
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
@@ -30,6 +32,7 @@ export async function chat(apiKey, history, opts = {}) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        systemInstruction: { parts: [{ text: CHAT_SYSTEM_INSTRUCTION }] },
         contents,
         tools: [{ google_search: {} }],
       }),

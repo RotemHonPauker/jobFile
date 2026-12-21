@@ -148,7 +148,6 @@ table.track thead th.fixedCol.star{
   flex:0 0 auto;
   width:18px;
   height:18px;
-  display:inline-flex;
   align-items:center;
   justify-content:center;
   border:none;
@@ -158,18 +157,19 @@ table.track thead th.fixedCol.star{
   font-size:12px;
   line-height:1;
   cursor:pointer;
-  /* Hidden until the header is hovered (or the sort is active), so a row of
-     identical icons doesn't sit on every column all the time. Faded, not
-     display:none, so showing it never shifts the label. */
-  opacity:0;
-}
-table.track thead th:hover .colSortBtn{
+  /* Not rendered at all until the header is hovered (or this column is the
+     active sort), so the title can use the header's full width. On hover
+     the buttons appear and the title shortens to make room. */
+  display:none;
   opacity:.55;
 }
-table.track thead th:hover .colSortBtn:hover,
-table.track thead th .colSortBtn.active{
-  opacity:1;
+table.track thead th:hover .colSortBtn,
+table.track thead th .colSortBtn.active,
+.colSortBtn:focus-visible{
+  display:inline-flex;
 }
+table.track thead th:hover .colSortBtn:hover,
+table.track thead th .colSortBtn.active,
 .colSortBtn:focus-visible{
   opacity:1;
 }
@@ -341,7 +341,11 @@ table.track tbody tr.rowStarred:hover td.fixedCol{
 }
 .groupTabLabel{
   display:block;
-  padding:7px 0 7px 14px;
+  /* Logical padding: the physical left padding left no room on the text's
+     start side once the table is RTL, so the label touched the tab edge and
+     got clipped. The menu button sits at the other end. */
+  padding:7px 0;
+  padding-inline-start:14px;
   font-size:13px;
   font-weight:500;
   background:transparent;
@@ -462,6 +466,7 @@ table.track tbody td.colActions{
   position:relative;
 }
 .rowMenuBtn,
+.rowCopyBtn,
 .rowHideBtn{
   background:transparent;
   border:none;
@@ -474,7 +479,8 @@ table.track tbody td.colActions{
   justify-content:center;
   vertical-align:middle;
 }
-.rowHideBtn{
+.rowHideBtn,
+.rowCopyBtn{
   margin-inline-end:2px;
 }
 .rowChatSelect{
@@ -488,7 +494,9 @@ table.track tbody td.colActions{
   background:var(--surface-2);
   color:var(--danger);
 }
-.rowHideBtn:hover{
+.rowHideBtn:hover,
+.rowCopyBtn:hover,
+.rowCopyBtn.done{
   background:var(--surface-2);
   color:var(--accent);
 }
@@ -672,22 +680,20 @@ table.track thead th.colHeader:hover{
   width:20px;
   height:20px;
   border-radius:5px;
-  display:inline-flex;
   align-items:center;
   justify-content:center;
-  opacity:0;
+  /* Same as the sort button: not rendered until the header is hovered. */
+  display:none;
 }
 table.track thead th:hover .colMenuBtn,
 .colMenuBtn:focus-visible{
-  opacity:1;
+  display:inline-flex;
 }
-/* No hover on touch screens - keep the icons visible there. */
+/* No hover on touch screens - keep the buttons visible there. */
 @media (hover:none){
-  .colSortBtn{
-    opacity:.55;
-  }
+  .colSortBtn,
   .colMenuBtn{
-    opacity:1;
+    display:inline-flex;
   }
 }
 .colMenuBtn:hover{
@@ -768,13 +774,10 @@ table.track thead th.resizableCol:not(.fixedCol){
   background:var(--accent);
   opacity:.5;
 }
-/* Each cell paints its own border-bottom, so a vertical column-highlight
-   line crossing many rows would otherwise show a 1px gap of the ordinary
-   border color at every row it passes through. Recoloring just that one
-   cell's own border closes the seam without touching any other row. */
-table.track tbody td:has(.colResizeHandleActive){
-  border-bottom-color:var(--accent);
-}
+/* Note: a 1px gap of the ordinary border color can show where the line
+   crosses each row's border. That is accepted on purpose - the earlier fix
+   recolored the whole cell's border, which lit up neighbouring cells too
+   (a column drag highlighted every row's edge, a row drag every column's). */
 /* No CSS rule forces the cursor/selection during a drag - table.js covers
    that by floating a full-screen overlay over everything while dragging
    (see dragOverlay() there), so the overlay's own plain cursor property is
@@ -798,13 +801,6 @@ table.track tbody td:has(.colResizeHandleActive){
 .rowResizeHandle.rowResizeHandleActive{
   background:var(--accent);
   opacity:.5;
-}
-/* Only the sticky (star/company/role/link) cells have a border between
-   columns, so a horizontal row-highlight line only needs patching there -
-   it would otherwise show a 1px gap of the ordinary border color at each
-   one it crosses. */
-table.track tbody td.fixedCol:has(.rowResizeHandleActive){
-  border-inline-end-color:var(--accent);
 }
 /* Same story as .colResizeHandle: the drag overlay in table.js handles the
    cursor and text-selection suppression, not a CSS class on <body>. */

@@ -29,7 +29,20 @@ export function openReviewModal(proposal, columns, groups, activeGroupId, handle
 
     rowProposal.changedFields.forEach((f) => {
       const field = h('div', { class: 'reviewField' });
-      field.appendChild(h('label', { text: f.label }));
+      const label = h('label', { text: f.label });
+      // Show which tab this column lives in, so it's clear where the value
+      // will be written.
+      const col = columns.find((c) => c.key === f.key);
+      const grp = col && groups.find((g) => g.id === col.group);
+      if (grp) {
+        const tag = h('span', { class: 'reviewTabTag' });
+        const dot = h('span', { class: 'reviewTabDot' });
+        dot.style.background = grp.color || 'var(--accent)';
+        tag.appendChild(dot);
+        tag.appendChild(document.createTextNode(grp.name));
+        label.appendChild(tag);
+      }
+      field.appendChild(label);
       if (f.current) field.appendChild(h('div', { class: 'reviewWas', text: 'Was: ' + f.current }));
       const ta = h('textarea', { class: 'reviewValueInput', rows: '2' });
       ta.value = f.proposed;

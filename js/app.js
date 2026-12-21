@@ -215,13 +215,15 @@ function initPanelResize() {
   const splitLayout = document.getElementById('splitLayout');
   let startX = 0;
   let startWidth = 0;
+  let growsToRight = false;
 
   function onMove(e) {
     const delta = e.clientX - startX;
-    // Dragging the handle toward the table should always grow the panel,
-    // whichever side it's docked on - so the sign of the delta that counts
-    // as "growing" flips with panelSide.
-    const signedDelta = state.panelSide === 'left' ? delta : -delta;
+    // Dragging the handle toward the table should always grow the panel.
+    // Which way that is on screen is decided when the drag starts
+    // (growsToRight): it depends on where the panel really is, and the
+    // table's LTR/RTL direction flips the layout independently of panelSide.
+    const signedDelta = growsToRight ? delta : -delta;
     const splitWidth = splitLayout.getBoundingClientRect().width;
     const maxAllowed = Math.min(MAX_PANEL_WIDTH, splitWidth - MIN_TABLE_WIDTH);
     const newWidth = Math.min(maxAllowed, Math.max(MIN_PANEL_WIDTH, startWidth + signedDelta));
@@ -242,7 +244,12 @@ function initPanelResize() {
   handle.addEventListener('mousedown', (e) => {
     e.preventDefault();
     startX = e.clientX;
-    startWidth = layer.getBoundingClientRect().width;
+    const layerBox = layer.getBoundingClientRect();
+    startWidth = layerBox.width;
+    // The panel sits to the left of the handle (so moving right grows it)
+    // when its centre is left of the handle's centre.
+    const handleBox = handle.getBoundingClientRect();
+    growsToRight = layerBox.left + layerBox.width / 2 < handleBox.left + handleBox.width / 2;
     handle.classList.add('dragging');
     document.addEventListener('mousemove', onMove);
     document.addEventListener('mouseup', onUp);
@@ -468,6 +475,37 @@ function resizeColumn(kind, key, widthPx) {
   // No re-render here either, for the same live-already-applied reason.
 }
 
+// Builds one plain-text block for a row: every column from every tab, fixed
+// columns first, then tabs and their columns in their on-screen order. Each
+// non-empty field is the column name and a colon, with the content on the next line; empty fields are skipped so they
+// don't cost tokens when the text is pasted into an outside chat. The chat
+// conversation is deliberately not included.
+async function copyRowAsText(row) {
+  const lines = [];
+  const add = (label, value) => {
+    const v = String(value == null ? '' : value).trim();
+    if (v) lines.push(label + ':\n' + v);
+  };
+  add('Company', row.company);
+  add('Role', row.role);
+  add('Link', row.link);
+  const groupOrder = state.groups.map((g) => g.id);
+  const dynamic = state.columns
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => {
+      const ga = groupOrder.indexOf(a.c.group);
+      const gb = groupOrder.indexOf(b.c.group);
+      return (ga === -1 ? 1e9 : ga) - (gb === -1 ? 1e9 : gb) || a.i - b.i;
+    });
+  dynamic.forEach(({ c }) => add(c.label, row.fields && row.fields[c.key]));
+  try {
+    await navigator.clipboard.writeText(lines.join('\n\n'));
+    return true;
+  } catch (err) {
+    return false;
+  }
+}
+
 const tableHandlers = {
   onCellSave: (rowId, colKey, value) =>
     rowId === DRAFT_ROW_ID ? createRowFromDraft(colKey, value) : saveRowField(rowId, colKey, value),
@@ -486,6 +524,7 @@ const tableHandlers = {
     persistColumns();
   },
   onToggleStar: toggleStar,
+  onCopyRow: copyRowAsText,
   isSortActive: () => !!state.sort.key,
   canMoveRow: (rowId, dir) => visibleNeighbor(rowId, dir) !== null,
   onMoveRow: moveRow,
@@ -971,7 +1010,8 @@ async function openPanel(id) {
 /* ---------------- messaging ---------------- */
 function rowContextSummary(row) {
   const parts = [];
-  if (row.link) parts.push('link: ' + row.link);
+  // The link is deliberately NOT sent: the app never opens it, and giving
+  // the model a URL invites it to look the page up on its own.
   state.columns.forEach((c) => {
     const v = row.fields && row.fields[c.key];
     if (v) parts.push(c.label + ': ' + v);
@@ -986,6 +1026,7 @@ async function sendMessage(chatId) {
   const text = ta.value.trim();
   if (!text) return;
   ta.value = '';
+  ta.removeAttribute('dir');
   const chat = state.chats.find((c) => c.id === chatId);
   if (!chat) return;
 
@@ -1162,7 +1203,15 @@ async function applyReviewResult(chatId, result) {
   const chat = state.chats.find((c) => c.id === chatId);
   if (chat) chat._savedMessageCount = (chat.messages || []).length;
 
-  showPanelToast(chatId, writes.length ? 'Table updated ✓' : 'Nothing was applied.', 4000);
+  if (writes.length) {
+    // What matters is in the table now, and a new chat on the same rows
+    // starts with those values - so offer a fresh, cheaper conversation
+    // (every message re-sends the whole history). An offer, not automatic:
+    // the user may want to keep going in this one.
+    showPanelToast(chatId, 'Table updated ✓', 20000, { label: 'Start a fresh chat', onClick: startNewChat });
+  } else {
+    showPanelToast(chatId, 'Nothing was applied.', 4000);
+  }
 }
 
 const panelHandlers = {

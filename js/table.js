@@ -19,11 +19,15 @@ let activeEditCell = null; // {rowId, colKey}
 const MIN_COL_WIDTH = 60;
 const MIN_ROW_HEIGHT = 30;
 const STAR_COL_WIDTH = 56; // checkbox + the stacked move up/down arrows
-const ACTIONS_COL_WIDTH = 108; // wide enough for the star, hide and delete buttons
+const ACTIONS_COL_WIDTH = 140; // wide enough for the star, copy, hide and delete buttons
 // Used for the per-row hide/show button (see buildRowTr) to reflect
 // whether that row is currently hidden.
 const EYE_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+const COPY_ICON_SVG =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"></rect><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"></path></svg>';
+const CHECK_ICON_SVG =
+  '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>';
 const EYE_OFF_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18"></path><path d="M10.6 5.2A10.6 10.6 0 0 1 12 5c6.5 0 10 7 10 7a16.3 16.3 0 0 1-3.2 4.1M6.6 6.6C3.9 8.3 2 12 2 12s3.5 7 10 7a9.8 9.8 0 0 0 4-.8"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>';
 // Must match the CSS line-height set on .cell, and its own vertical padding
@@ -712,6 +716,27 @@ function buildRowTr(row, visibleColumns, handlers, isDraft, resizeCtx) {
   const actTd = h('td', { class: 'colActions' });
   if (!isDraft) {
     actTd.appendChild(buildStarButton(row, handlers));
+
+    const copyBtn = h('button', {
+      class: 'rowCopyBtn',
+      title: 'Copy opportunity as text',
+      'aria-label': 'Copy opportunity as text',
+    });
+    copyBtn.innerHTML = COPY_ICON_SVG;
+    copyBtn.addEventListener('click', async () => {
+      const ok = await handlers.onCopyRow(row);
+      // Swap the icon for a check (or leave a failure hint in the tooltip)
+      // for a moment, instead of a popup.
+      copyBtn.innerHTML = ok ? CHECK_ICON_SVG : COPY_ICON_SVG;
+      copyBtn.classList.toggle('done', ok);
+      copyBtn.title = ok ? 'Copied!' : "Couldn't copy";
+      setTimeout(() => {
+        copyBtn.innerHTML = COPY_ICON_SVG;
+        copyBtn.classList.remove('done');
+        copyBtn.title = 'Copy opportunity as text';
+      }, 1500);
+    });
+    actTd.appendChild(copyBtn);
 
     const hideBtn = h('button', {
       class: 'rowHideBtn' + (row.hidden ? ' active' : ''),

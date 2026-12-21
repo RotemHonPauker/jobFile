@@ -33,11 +33,10 @@ a small static server (recommended, so ES modules load without CORS issues in
 some browsers):
 
 ```bash
-npm install
-npm run dev
+npm start
 ```
 
-(or, without installing anything: `npx serve .`)
+(nothing to install first - it runs `npx serve .`, which fetches the server on demand)
 
 ## Deploying to GitHub Pages
 

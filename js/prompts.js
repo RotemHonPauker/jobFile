@@ -3,6 +3,20 @@
 // them in one file makes them easy to find and tune without hunting through
 // app.js's application logic.
 
+// Sent with every chat request as the model's standing instruction. The
+// whole conversation is re-sent with each message, so every long answer is
+// paid for again on every later turn - keeping answers short is the biggest
+// lever on cost. Deliberately no fixed answer structure.
+export const CHAT_SYSTEM_INSTRUCTION =
+  'You are a research assistant for a person who is job hunting. ' +
+  'Keep answers short and focused: lead with the answer, skip introductions and recaps, ' +
+  'and do not repeat what was already said earlier in the conversation. ' +
+  'Prefer a few tight sentences or a short list over long explanations. ' +
+  'Give more detail only when the user explicitly asks for it. ' +
+  'Never open, fetch or visit links or URLs, and do not look up a page just because a link is mentioned; ' +
+  'work only from text the user has pasted into the chat and from general web search.\n' +
+  'Reply in the language the user writes in.\n\n';
+
 // Prepended to the very first message of a chat, so the model has the
 // relevant table context even though chats carry no history of their own
 // across sessions (see README: "Why chats aren't saved"). `rowLines` is an
