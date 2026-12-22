@@ -12,7 +12,7 @@ import { state } from './state.js';
 import { saveResume } from './storage.js';
 import { generateText, readFileAsText } from './gemini.js';
 import { RESUME_EXTRACT_PROMPT, buildPostingPrompt, buildTailorPrompt } from './prompts.js';
-import { askConfirm } from './modals.js';
+import { askConfirm, requireApiKey } from './modals.js';
 import { h, fmtErr, rowLabel, showToast } from './utils.js';
 import { renderTableOnly } from './app.js';
 import { setColumnAutoFill } from './rowsAndColumns.js';
@@ -87,10 +87,7 @@ async function handleFile(file) {
     if (isText) {
       text = (await file.text()).trim();
     } else {
-      if (!state.apiKey) {
-        setResumeStatus('Add your Gemini API key first - it is what reads the PDF.', true);
-        return;
-      }
+      if (!requireApiKey('Reading a PDF')) return;
       setResumeStatus('Reading the PDF…');
       text = await readFileAsText(state.apiKey, RESUME_EXTRACT_PROMPT, 'application/pdf', await fileToBase64(file));
     }
@@ -268,10 +265,7 @@ export function initPosting() {
   el('postingOrganizeBtn').addEventListener('click', async () => {
     const raw = area.value.trim();
     if (!raw) return;
-    if (!state.apiKey) {
-      setPostingStatus('Add your Gemini API key in Settings first.', true);
-      return;
-    }
+    if (!requireApiKey('Organize')) return;
     const btn = el('postingOrganizeBtn');
     btn.disabled = true;
     setPostingStatus('Organizing…');
@@ -553,10 +547,7 @@ function renderTailorPane(row) {
 async function runTailoring(row) {
   if (running) return;
   await beforeRun(); // the posting text on screen is the one to use
-  if (!state.apiKey) {
-    setTailorStatus('Add your Gemini API key in Settings first.', true);
-    return;
-  }
+  if (!requireApiKey('Tailoring')) return;
   const resume = state.resume.text.trim();
   if (!resume) {
     setTailorStatus('Add your resume first (the resume button next to ⚙).', true);

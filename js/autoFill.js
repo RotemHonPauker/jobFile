@@ -16,6 +16,7 @@
 // Both maps live on the row, so they survive a reload.
 
 import { putRow } from './db.js';
+import { requireApiKey } from './modals.js';
 import { h, fmtErr, showToast } from './utils.js';
 import { state } from './state.js';
 import { generateText, searchJson } from './gemini.js';
@@ -174,10 +175,7 @@ function buildColumnItem(col, group) {
   );
 
   genBtn.addEventListener('click', async () => {
-    if (!state.apiKey) {
-      msg.textContent = 'Add your Gemini API key in Settings first.';
-      return;
-    }
+    if (!requireApiKey('Writing a prompt')) return;
     const draft = area.value.trim();
     genBtn.disabled = true;
     msg.textContent = draft ? 'Polishing…' : 'Writing…';
@@ -233,10 +231,7 @@ export function clearAutoMarks(row, colKey) {
 
 export async function runAutoFill(row) {
   if (state.autoFillRowId) return; // one run at a time (the buttons are disabled too)
-  if (!state.apiKey) {
-    showToast('Add your Gemini API key in Settings first.');
-    return;
-  }
+  if (!requireApiKey('Auto-fill')) return;
   const company = (row.company || '').trim();
   const role = (row.role || '').trim();
   if (!company || !role) {

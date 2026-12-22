@@ -100,9 +100,12 @@ function putAll(storeName, records) {
 
 /* ---------------- rows (opportunities) ---------------- */
 export const getAllRows = () => getAll(STORE_ROWS, 'createdAt');
-export const putRow = (row) => put(STORE_ROWS, row);
-export const deleteRow = (id) => del(STORE_ROWS, id);
+// Every change tells the cloud backup (js/backup.js) through a window event,
+// so this file doesn't need to know about it.
+const changed = () => window.dispatchEvent(new Event('tamiza:changed'));
+export const putRow = (row) => put(STORE_ROWS, row).then(changed);
+export const deleteRow = (id) => del(STORE_ROWS, id).then(changed);
 // Used by Import (see js/exportImport.js): wipe every existing row, then
 // write the freshly-imported ones, in one transaction each.
 export const clearRows = () => clearStore(STORE_ROWS);
-export const putAllRows = (rows) => putAll(STORE_ROWS, rows);
+export const putAllRows = (rows) => putAll(STORE_ROWS, rows).then(changed);

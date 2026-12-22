@@ -50,6 +50,7 @@
     <div class="brandName">Tamiza</div>
     <div class="brandTagline">Your job search, minus the noise.</div>
   </div>
+  <button class="backupChip" id="backupChip" type="button" hidden></button>
 </header>
 
 <div class="mainLayout">
@@ -136,7 +137,16 @@
     <h2>Settings</h2>
 
     <div class="settingsSection">
-      <h3>Table &amp; text direction</h3>
+      <h3>Appearance</h3>
+      <div class="seg">
+        <button id="themeLightBtn">Light</button>
+        <button id="themeDarkBtn">Dark</button>
+      </div>
+    </div>
+
+    <div class="settingsSection">
+      <h3>Table direction</h3>
+      <p class="settingsHint">Which side the table starts from. Right-to-left puts the first column on the right.</p>
       <div class="seg">
         <button id="dirLtrBtn">Left-to-right (English)</button>
         <button id="dirRtlBtn">Right-to-left (עברית)</button>
@@ -144,13 +154,18 @@
     </div>
 
     <div class="settingsSection">
-      <h3>Gemini API key</h3>
-      <button class="btn" id="changeApiKeyBtn">Change API key</button>
+      <h3>Text direction</h3>
+      <p class="settingsHint">How the text inside the cells reads. Automatic follows the language of each cell.</p>
+      <div class="seg">
+        <button id="textDirAutoBtn">Automatic</button>
+        <button id="textDirLtrBtn">Left-to-right</button>
+        <button id="textDirRtlBtn">Right-to-left</button>
+      </div>
     </div>
 
     <div class="settingsSection">
-      <h3>Data</h3>
-      <p class="settingsHint">Export the whole table to an Excel file (one sheet per tab), or import one back - importing replaces everything currently in the table.</p>
+      <h3>Excel file (manual)</h3>
+      <p class="settingsHint">Save the table as a file on your computer, or load one back. Importing replaces everything currently in the table.</p>
       <div class="dataActions">
         <button class="btn" id="exportDataBtn">Export to Excel</button>
         <button class="btn" id="importDataBtn">Import from Excel</button>
@@ -161,6 +176,118 @@
 
     <div class="modalActions">
       <button class="btn btn-primary" id="settingsClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="connectionsModal">
+  <div class="modalCard">
+    <h2>Connections</h2>
+
+    <div class="settingsSection">
+      <h3>Gemini API key</h3>
+      <p class="settingsHint">Gemini is the AI behind auto-fill, resume reading, job posting cleanup and resume tailoring. Tamiza works without it, but those features need a key.</p>
+      <button class="linkBtn" id="geminiGuideLink" type="button">How to get a key (about 2 minutes)</button>
+      <div class="field">
+        <label for="geminiKeyInput">Gemini API key</label>
+        <input type="password" id="geminiKeyInput" placeholder="AIza..." autocomplete="off" spellcheck="false">
+      </div>
+      <div class="dataActions">
+        <button class="btn" id="geminiKeyShowBtn" type="button">Show</button>
+        <button class="btn" id="geminiKeySaveBtn" type="button">Save &amp; test</button>
+      </div>
+      <div class="errText" id="geminiKeyMsg"></div>
+    </div>
+
+    <div class="settingsSection">
+      <h3>Automatic cloud backup</h3>
+      <p class="settingsHint">Keeps a copy of the table in your own Google Drive, in a sheet called "Tamiza backup". Your resume, job postings and tailored resumes are not included.</p>
+      <button class="linkBtn" id="backupGuideLink" type="button">How to set up Google (one time, about 10 minutes)</button>
+      <div class="field">
+        <label for="backupClientId">Google OAuth client ID</label>
+        <input type="text" id="backupClientId" placeholder="1234567890-abc....apps.googleusercontent.com" autocomplete="off" spellcheck="false">
+      </div>
+      <label class="backupAutoLabel"><input type="checkbox" id="backupAuto"> Back up automatically after changes</label>
+      <div class="dataActions">
+        <button class="btn" id="backupNowBtn" type="button">Back up now</button>
+        <button class="btn" id="backupRestoreBtn" type="button">Restore from backup</button>
+        <a class="backupOpenLink" id="backupOpenLink" href="#" target="_blank" rel="noopener noreferrer" style="display:none;">Open the sheet</a>
+      </div>
+      <div class="errText" id="backupMsg"></div>
+    </div>
+
+    <div class="modalActions">
+      <button class="btn btn-primary" id="connectionsClose">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="modalOverlay" id="backupGuideModal">
+  <div class="modalCard backupGuideCard">
+    <h2>Set up Google backup</h2>
+    <p class="backupGuideIntro">This is done once and takes about 10 minutes. You need your own free Google client ID.</p>
+    <div class="backupHelp">
+
+        <h4>Part 1: Create a project</h4>
+        <ol>
+          <li>Open <a href="https://console.cloud.google.com/" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>.</li>
+          <li>Create a new project. Any name works, for example Tamiza.</li>
+        </ol>
+
+        <h4>Part 2: Turn on two APIs</h4>
+        <ol>
+          <li>Go to APIs &amp; Services, then Library.</li>
+          <li>Search for <b>Google Sheets API</b> and press Enable.</li>
+          <li>Do the same for <b>Google Drive API</b>.</li>
+        </ol>
+
+        <h4>Part 3: Set up the permission screen</h4>
+        <ol>
+          <li>Open <b>Google Auth Platform</b> and press Get started.</li>
+          <li>App name: Tamiza. Support email: yours.</li>
+          <li>Audience: choose <b>External</b>.</li>
+          <li>Contact email: yours. Accept the terms and press Create.</li>
+          <li>Skip the logo, home page and policy links. They are not needed.</li>
+          <li>Open <b>Audience</b>, find Test users, and add your own email.</li>
+          <li>Open <b>Data Access</b>, press Add or remove scopes, and add <b>drive.file</b>.</li>
+        </ol>
+
+        <h4>Part 4: Create the client ID</h4>
+        <ol>
+          <li>Open <b>Clients</b> and press Create client.</li>
+          <li>Type: <b>Web application</b>. Name: Tamiza.</li>
+          <li>Under Authorized JavaScript origins, add the address of this site, for example <b>https://rotemhonpauker.github.io</b>.</li>
+          <li>Write only the address. No path and no slash at the end.</li>
+          <li>Leave redirect URIs empty and press Create.</li>
+          <li>Copy the Client ID. It ends with apps.googleusercontent.com.</li>
+          <li>Ignore the client secret. It is not used.</li>
+        </ol>
+
+        <h4>Part 5: Connect Tamiza</h4>
+        <ol>
+          <li>Close this window and paste the Client ID in the "Google OAuth client ID" field in Connections.</li>
+          <li>Press Back up now.</li>
+          <li>A Google window opens. Choose your account.</li>
+          <li>If it says Google has not verified the app, press Advanced, then Continue.</li>
+          <li>Approve the permission.</li>
+        </ol>
+
+        <h4>Good to know</h4>
+        <ul>
+          <li>Sign-in lasts about an hour. Then the chip at the top asks you to reconnect. Click it.</li>
+          <li>While the app is in Testing mode, Google asks for approval again every 7 days. Your setup and backup stay as they are.</li>
+        </ul>
+
+        <h4>Editing the sheet by hand</h4>
+        <ul>
+          <li>You can edit cells in the sheet and bring them back with Restore from backup.</li>
+          <li>Each opportunity is one line in every tab's worksheet, matched by the ID column.</li>
+          <li>To delete one for good, delete its line in all of the worksheets.</li>
+          <li>A line you add without an ID becomes a new opportunity.</li>
+        </ul>
+    </div>
+    <div class="modalActions">
+      <button class="btn btn-primary" id="backupGuideClose">Close</button>
     </div>
   </div>
 </div>
@@ -274,20 +401,32 @@
 </div>
 
 <div class="modalOverlay" id="apiKeyModal">
-  <div class="modalCard" style="max-width:420px;">
-    <h2>Connect to Gemini</h2>
-    <p>
-      Tamiza talks to Gemini using your own API key. The key is stored only in this browser
-      (localStorage) and is never sent anywhere except to Google. Get a free key at
-      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a>.
-    </p>
-    <div class="field">
-      <label for="apiKeyInput">Gemini API key</label>
-      <input type="password" id="apiKeyInput" placeholder="AIza...">
+  <div class="modalCard apiKeyCard">
+    <h2 id="apiKeyTitle">Connect to Gemini</h2>
+    <p class="apiKeyReason" id="apiKeyReason" hidden></p>
+    <p id="apiKeyIntro">Gemini is the AI behind auto-fill, resume reading, job posting cleanup and resume tailoring. Tamiza works without it, but those features need a key.</p>
+
+    <div class="backupHelp apiKeySteps">
+      <h4 id="apiKeyStepsTitle">How to get a key (about 2 minutes)</h4>
+      <ol>
+        <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> and sign in with Google.</li>
+        <li>Press <b>Create API key</b>.</li>
+        <li>If asked, choose or create a project.</li>
+        <li>Copy the key. It starts with AIza.</li>
+        <li id="apiKeyPasteStep">Paste it below.</li>
+      </ol>
+      <p class="apiKeyNote">The key is stored only in this browser. It is sent to Google and nowhere else.</p>
     </div>
-    <div class="errText" id="apiKeyErr"></div>
+
+    <div id="apiKeyPasteBlock">
+      <div class="field">
+        <label for="apiKeyInput">Gemini API key</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza...">
+      </div>
+      <div class="errText" id="apiKeyErr"></div>
+    </div>
     <div class="modalActions">
-      <button class="btn" id="apiKeyCancel">Cancel</button>
+      <button class="btn" id="apiKeyCancel">Not now</button>
       <button class="btn btn-primary" id="apiKeySave">Save &amp; test</button>
     </div>
   </div>
@@ -298,6 +437,8 @@
 <!-- SheetJS (xlsx), vendored locally so export/import work without a CDN -
      exposes the global window.XLSX used by js/exportImport.js. -->
 <script src="js/vendor/xlsx.full.min.js"></script>
+<!-- Google sign-in for the cloud backup (js/backup.js). Loading it does nothing until a backup is started. -->
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script type="module" src="js/app.js"></script>
 <script>
   // sw.js only exists on disk until this registers it - without this call

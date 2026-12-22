@@ -135,11 +135,11 @@
   flex:0 0 auto;
   max-width:150px;
 }
-.settingsHint{
-  font-size:12px;
-  color:var(--text-dim);
-  margin:-4px 0 10px;
-  line-height:1.5;
+.modalCard p.settingsHint{
+  font-size:13px;
+  color:var(--text);
+  margin:0 0 12px;
+  line-height:1.55;
 }
 .confirmText{
   font-size:14px;
@@ -166,6 +166,24 @@
 }
 .settingsSection{
   margin-bottom:18px;
+}
+.linkBtn{
+  display:inline-block;
+  margin:0 0 12px;
+  padding:0;
+  border:0;
+  background:none;
+  color:var(--accent);
+  font-size:13px;
+  text-decoration:underline;
+  cursor:pointer;
+}
+.backupGuideCard{
+  max-width:520px;
+}
+.modalCard p.backupGuideIntro{
+  color:var(--text);
+  margin:0 0 6px;
 }
 .dataActions{
   display:flex;
@@ -222,10 +240,15 @@
   max-width:160px;
 }
 .settingsSection h3{
-  font-size:13px;
+  font-family:var(--font-display);
+  font-size:16px;
   color:var(--text-dim);
-  margin:0 0 8px;
+  margin:0 0 6px;
   font-weight:600;
+}
+.settingsSection + .settingsSection{
+  border-top:1px solid var(--border);
+  padding-top:18px;
 }
 .rowPicker{
   max-height:220px;
@@ -281,4 +304,109 @@
 .resumeText:focus{
   outline:2px solid var(--accent);
   border-color:var(--accent);
+}
+
+/* ---------- cloud backup (Settings section + top-bar chip) ---------- */
+.backupOpenLink{
+  align-self:center;
+  font-size:13px;
+  color:var(--accent);
+}
+.backupAutoLabel{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  margin:10px 0 8px;
+  font-size:13px;
+  color:var(--text);
+  cursor:pointer;
+}
+.backupHelp{
+  margin-top:6px;
+  font-size:13.5px;
+  color:var(--text);
+  line-height:1.6;
+}
+.backupHelp summary{
+  cursor:pointer;
+  color:var(--accent);
+}
+.backupHelp ol{
+  margin:8px 0 0;
+  padding-inline-start:20px;
+}
+.backupHelp ul{
+  margin:6px 0 0;
+  padding-inline-start:20px;
+}
+.backupHelp li{
+  margin-bottom:3px;
+}
+.backupHelp h4{
+  margin:16px 0 0;
+  font-size:14.5px;
+  font-weight:600;
+  color:var(--text);
+}
+.backupChip{
+  margin-inline-start:auto;
+  padding:4px 11px;
+  border-radius:999px;
+  border:1px solid var(--border);
+  background:var(--surface);
+  color:var(--text-dim);
+  font-size:12px;
+  cursor:pointer;
+}
+.backupChip[hidden]{
+  display:none;
+}
+.backupChip.ok::before{
+  content:'';
+  display:inline-block;
+  width:7px;
+  height:7px;
+  margin-inline-end:7px;
+  border-radius:50%;
+  background:#2e9e5b;
+}
+.backupChip.dirty,
+.backupChip.paused{
+  border-color:#d9a441;
+  color:var(--text);
+  background:color-mix(in srgb, #d9a441 14%, transparent);
+}
+.backupChip.error{
+  border-color:var(--danger);
+  color:var(--danger);
+}
+
+.apiKeyCard{
+  max-width:460px;
+}
+.modalCard.apiKeyCard p{
+  color:var(--text);
+}
+.modalCard p.apiKeyReason{
+  font-weight:600;
+}
+.apiKeySteps{
+  margin:4px 0 14px;
+}
+.apiKeySteps h4{
+  margin-top:0;
+}
+.apiKeySteps .apiKeyNote{
+  margin:10px 0 0;
+  font-size:13px;
+}
+
+/* A class that sets display (like .btn) would otherwise beat the hidden attribute. */
+.btn[hidden]{
+  display:none;
+}
+
+/* An empty message line at the end of a section would widen the gap before the next divider. */
+.settingsSection .errText:empty{
+  display:none;
 }

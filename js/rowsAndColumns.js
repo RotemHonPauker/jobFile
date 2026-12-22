@@ -11,7 +11,7 @@ import { askConfirm } from './modals.js';
 import { openAutoFillSettings, runAutoFill, clearAutoMarks, touchAutoFilled, acceptSuggestion, discardSuggestion, acceptAllSuggestions } from './autoFill.js';
 import { openPosting, openResume } from './resume.js';
 import { state } from './state.js';
-import { sortedRows, renderTableOnly, renderAll, openSettingsModal } from './app.js';
+import { sortedRows, renderTableOnly, renderAll, openSettingsModal, openConnectionsModal } from './app.js';
 
 /* ---------------- rows (opportunities): load / persist ---------------- */
 export async function loadRows() {
@@ -213,6 +213,7 @@ export const tableHandlers = {
   onMoveRow: moveRow,
   onToggleRowHidden: toggleRowHidden,
   onOpenSettings: openSettingsModal,
+  onOpenConnections: openConnectionsModal,
   onOpenAutoFillSettings: openAutoFillSettings,
   onOpenResume: openResume,
   onAutoFillRow: runAutoFill,

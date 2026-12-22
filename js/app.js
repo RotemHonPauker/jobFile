@@ -4,15 +4,16 @@
 
 import { clearRows, putAllRows } from './db.js';
 import { exportToExcel, readWorkbookFile, planImport, finalizeImport, countsByDestination, hasOverflow } from './exportImport.js';
-import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getFixedColWidths, getSort, getResume, DEFAULT_COLUMN_TYPE } from './storage.js';
-import { fmtErr } from './utils.js';
+import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getTextDirection, setTextDirection, getTheme, setTheme, getFixedColWidths, getSort, getResume, DEFAULT_COLUMN_TYPE } from './storage.js';
+import { fmtErr, showToast } from './utils.js';
 import { renderTable, initCellEditor } from './table.js';
 import { initColMenu, initTabMenu, initCellContextMenu } from './tableMenus.js';
-import { askConfirm, initConfirmModal, initApiKeyModal, openApiKeyModal } from './modals.js';
+import { askConfirm, initConfirmModal, initApiKeyModal, openApiKeyModal, saveApiKey, BAD_KEY_MESSAGE } from './modals.js';
 import { state } from './state.js';
 import { loadRows, tableHandlers } from './rowsAndColumns.js';
 import { initAutoFillSettings } from './autoFill.js';
 import { initResumeSettings, initPosting } from './resume.js';
+import { initBackup } from './backup.js';
 
 /* ---------------- sorting ---------------- */
 
@@ -110,21 +111,109 @@ export function openSettingsModal() {
   document.getElementById('settingsModal').classList.add('open');
 }
 
+// The Gemini key and the Google backup live in their own window, opened by
+// the cloud button next to the settings button.
+export function openConnectionsModal() {
+  syncSettingsControls();
+  document.getElementById('connectionsModal').classList.add('open');
+}
+
 function initSettingsModal() {
   document.getElementById('settingsClose').addEventListener('click', () => {
     document.getElementById('settingsModal').classList.remove('open');
   });
-  document.getElementById('changeApiKeyBtn').addEventListener('click', () => {
-    openApiKeyModal({ allowCancel: true });
+  document.getElementById('connectionsClose').addEventListener('click', () => {
+    document.getElementById('connectionsModal').classList.remove('open');
   });
+  document.getElementById('backupGuideLink').addEventListener('click', () => {
+    document.getElementById('backupGuideModal').classList.add('open');
+  });
+  document.getElementById('backupGuideClose').addEventListener('click', () => {
+    document.getElementById('backupGuideModal').classList.remove('open');
+  });
+  document.getElementById('geminiGuideLink').addEventListener('click', () => {
+    openApiKeyModal({ stepsOnly: true });
+  });
+  initGeminiKeyField();
 
   document.getElementById('dirLtrBtn').addEventListener('click', () => applyDirection('ltr'));
   document.getElementById('dirRtlBtn').addEventListener('click', () => applyDirection('rtl'));
+  document.getElementById('textDirAutoBtn').addEventListener('click', () => applyTextDirection('auto'));
+  document.getElementById('textDirLtrBtn').addEventListener('click', () => applyTextDirection('ltr'));
+  document.getElementById('textDirRtlBtn').addEventListener('click', () => applyTextDirection('rtl'));
+  document.getElementById('themeLightBtn').addEventListener('click', () => applyTheme('light'));
+  document.getElementById('themeDarkBtn').addEventListener('click', () => applyTheme('dark'));
+}
+
+function initGeminiKeyField() {
+  const input = document.getElementById('geminiKeyInput');
+  const msg = document.getElementById('geminiKeyMsg');
+  const showBtn = document.getElementById('geminiKeyShowBtn');
+  const saveBtn = document.getElementById('geminiKeySaveBtn');
+  showBtn.addEventListener('click', () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    showBtn.textContent = show ? 'Hide' : 'Show';
+  });
+  saveBtn.addEventListener('click', async () => {
+    const key = input.value.trim();
+    if (!key) {
+      msg.style.color = '';
+      msg.textContent = 'Please enter a key.';
+      return;
+    }
+    if (key === state.apiKey) {
+      msg.style.color = 'var(--text)';
+      msg.textContent = 'This key is already saved.';
+      return;
+    }
+    saveBtn.disabled = true;
+    msg.style.color = 'var(--text)';
+    msg.textContent = 'Checking that the key works…';
+    try {
+      await saveApiKey(key);
+      msg.textContent = 'Saved. The key works.';
+    } catch {
+      msg.style.color = '';
+      msg.textContent = BAD_KEY_MESSAGE;
+    } finally {
+      saveBtn.disabled = false;
+    }
+  });
+}
+
+// The theme actually showing: the saved choice, or the system's.
+function currentTheme() {
+  if (state.theme) return state.theme;
+  return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+
+function applyTheme(theme) {
+  state.theme = theme;
+  setTheme(theme);
+  document.documentElement.setAttribute('data-theme', theme);
+  syncSettingsControls();
+}
+
+function applyTextDirection(dir) {
+  state.textDirection = dir;
+  setTextDirection(dir);
+  document.documentElement.setAttribute('data-text-dir', dir);
+  syncSettingsControls();
+  renderAll();
 }
 
 function syncSettingsControls() {
   document.getElementById('dirLtrBtn').classList.toggle('active', state.direction === 'ltr');
   document.getElementById('dirRtlBtn').classList.toggle('active', state.direction === 'rtl');
+  ['auto', 'ltr', 'rtl'].forEach((d) => {
+    document.getElementById('textDir' + d[0].toUpperCase() + d.slice(1) + 'Btn').classList.toggle('active', state.textDirection === d);
+  });
+  const theme = currentTheme();
+  document.getElementById('themeLightBtn').classList.toggle('active', theme === 'light');
+  document.getElementById('themeDarkBtn').classList.toggle('active', theme === 'dark');
+  const keyInput = document.getElementById('geminiKeyInput');
+  if (document.activeElement !== keyInput) keyInput.value = state.apiKey || '';
 }
 
 function applyDirection(dir) {
@@ -302,6 +391,8 @@ async function boot() {
   initDataSettings();
   initApiKeyModal((key) => {
     state.apiKey = key;
+    syncSettingsControls();
+    showToast('Gemini is connected. You can run it again now.');
   });
 
   state.groups = getGroups();
@@ -316,16 +407,17 @@ async function boot() {
   state.resume = getResume();
   initResumeSettings(); // after the line above: it shows what was just loaded
   state.direction = getDirection();
+  state.textDirection = getTextDirection();
+  state.theme = getTheme();
   state.fixedColWidths = getFixedColWidths();
   state.sort = getSort();
   document.documentElement.setAttribute('dir', state.direction);
+  document.documentElement.setAttribute('data-text-dir', state.textDirection);
+  if (state.theme) document.documentElement.setAttribute('data-theme', state.theme);
 
   await loadRows();
   renderAll();
-
-  if (!state.apiKey) {
-    openApiKeyModal({ allowCancel: true });
-  }
+  initBackup(); // after the rows are loaded: it compares them with the last backup
 }
 
 boot();

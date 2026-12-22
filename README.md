@@ -11,8 +11,8 @@ Tamiza turns that into one calm table. Add a company and a role, press one butto
 ## Contents
 
 - [🚀 Install](#-install)
-  - [1. Get a Gemini API key](#1-get-a-gemini-api-key)
-  - [2. Open the app](#2-open-the-app)
+  - [1. Open the app](#1-open-the-app)
+  - [2. Add a Gemini key (optional)](#2-add-a-gemini-key-optional)
 - [🔑 Keys, and what actually protects your data](#-keys-and-what-actually-protects-your-data)
 - [💾 Backup](#-backup)
 - [🔧 How it works](#-how-it-works)
@@ -27,18 +27,19 @@ Tamiza turns that into one calm table. Add a company and a role, press one butto
 
 ## 🚀 Install
 
-Takes about 2 minutes, start to finish: just a key and a link.
+Takes under a minute: just open a link. A Gemini key is optional and can be added later.
 
-### 1. Get a Gemini API key
-
-- Go to **aistudio.google.com** → **API Keys** in the left sidebar → **Create API Key**. A free key is enough.
-- You'll paste it into the app itself in step 2. It isn't needed anywhere else.
-
-### 2. Open the app
+### 1. Open the app
 
 - Open **[rotemhonpauker.github.io/jobFile](https://rotemhonpauker.github.io/jobFile/)** on your laptop or desktop, with the browser window at least 1024px wide. Tamiza isn't built for phones yet.
-- The first time, it asks for your Gemini API key. Paste the one from step 1. It's saved in this browser and won't ask again.
+- The table works right away, with no key and no sign-in.
 - Repeat once per new computer. Nothing carries over between devices on its own, except what you move yourself with **Backup** (below).
+
+### 2. Add a Gemini key (optional)
+
+- Gemini powers auto-fill, resume reading, job posting cleanup and resume tailoring. The rest of the app doesn't need it.
+- The first time you press one of those features, Tamiza explains what's missing and shows the steps. In short: **aistudio.google.com** → **Create API key**, then paste it. A free key is enough.
+- You can also add or change it any time with the cloud button (**Connections**) next to the settings button.
 
 ## 🔑 Keys, and what actually protects your data
 
@@ -47,6 +48,8 @@ Your Gemini API key and everything you enter (rows, columns, resume, job posting
 ## 💾 Backup
 
 **Export** (in Settings) downloads the whole table as an Excel file, one sheet per tab. **Import** reads one back in. Importing replaces everything currently in the table, so use it on a fresh browser or when you mean to start over.
+
+**Cloud backup (Google Sheets).** Optional, and for the table only. Paste your own Google OAuth client ID in **Connections**, the cloud button next to Settings (the steps are in the same window), and Tamiza backs up to a sheet called "Tamiza backup" in your own Google Drive: one worksheet per tab, readable like the Excel file, plus a small technical worksheet that makes a restore exact. Turn on automatic backup and every change is saved shortly after you make it. Google's sign-in lasts about an hour, and when it ends a small chip at the top says "Backup paused - click to reconnect"; one click catches up. **Restore** brings the table back from the sheet, including any cells you edited there. The only permission requested is access to the files the app itself created.
 
 The Excel file holds the table itself: rows, columns and tabs. Your resume, job postings, tailored versions and API key stay in this browser, so keep a copy of your resume somewhere safe.
 

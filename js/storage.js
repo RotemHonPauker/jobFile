@@ -6,7 +6,9 @@ const LS_API_KEY = 'jobfile.geminiApiKey';
 const LS_COLUMNS = 'jobfile.columns';
 const LS_GROUPS = 'jobfile.groups';
 const LS_ACTIVE_GROUP = 'jobfile.activeGroup';
-const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl'
+const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl' - the table's direction
+const LS_TEXT_DIRECTION = 'jobfile.textDirection'; // 'auto' | 'ltr' | 'rtl' - text inside cells
+const LS_THEME = 'jobfile.theme'; // 'light' | 'dark' (absent = follow the system)
 const LS_FIXED_WIDTHS = 'jobfile.fixedColWidths';
 const LS_SORT = 'jobfile.sort';
 const LS_RESUME = 'jobfile.resume'; // { text, fileName, updatedAt }
@@ -100,6 +102,7 @@ export function saveGroups(list) {
   } catch {
     /* ignore */
   }
+  window.dispatchEvent(new Event('tamiza:changed')); // see js/backup.js
 }
 
 // Reads the saved columns and makes sure every one of them points at a group
@@ -150,6 +153,7 @@ export function saveColumns(list) {
   } catch {
     /* ignore */
   }
+  window.dispatchEvent(new Event('tamiza:changed')); // see js/backup.js
 }
 
 export function getActiveGroup() {
@@ -232,6 +236,41 @@ export function getDirection() {
 export function setDirection(dir) {
   try {
     localStorage.setItem(LS_DIRECTION, dir === 'rtl' ? 'rtl' : 'ltr');
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getTextDirection() {
+  try {
+    const v = localStorage.getItem(LS_TEXT_DIRECTION);
+    return v === 'ltr' || v === 'rtl' ? v : 'auto';
+  } catch {
+    return 'auto';
+  }
+}
+
+export function setTextDirection(dir) {
+  try {
+    localStorage.setItem(LS_TEXT_DIRECTION, dir === 'ltr' || dir === 'rtl' ? dir : 'auto');
+  } catch {
+    /* ignore */
+  }
+}
+
+// '' when the person never chose: the page then follows the system theme.
+export function getTheme() {
+  try {
+    const v = localStorage.getItem(LS_THEME);
+    return v === 'light' || v === 'dark' ? v : '';
+  } catch {
+    return '';
+  }
+}
+
+export function setTheme(theme) {
+  try {
+    localStorage.setItem(LS_THEME, theme === 'dark' ? 'dark' : 'light');
   } catch {
     /* ignore */
   }

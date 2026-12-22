@@ -34,6 +34,9 @@ const EYE_ICON_SVG =
 const RESUME_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"></path><path d="M14 3v5h5"></path><circle cx="11.5" cy="12.5" r="1.8"></circle><path d="M8.6 18c.3-1.6 1.4-2.5 2.9-2.5s2.6.9 2.9 2.5"></path></svg>';
 
+// A cloud - the connections window (Gemini key and Google backup).
+const CONNECTIONS_ICON_SVG =
+  '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H7a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 9.5a4.7 4.7 0 0 1-.5 9.5z"></path></svg>';
 const AUTOFILL_ICON_SVG =
   '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
 const POSTING_ICON_SVG =
@@ -332,7 +335,7 @@ function buildTextCell(rowId, colKey, val, clampLines, handlers, meta) {
   // value is never actually lost: hovering a clipped cell shows the whole
   // thing, no click needed.
   if (val) cell.title = val;
-  const text = h('span', { class: 'cellText' }, [val || '—']);
+  const text = h('span', { class: 'cellText', dir: textDirection() }, [val || '—']);
   text.style.webkitLineClamp = String(clampLines);
   cell.appendChild(text);
   cell.addEventListener('click', (e) => {
@@ -370,9 +373,6 @@ function buildLinkCell(rowId, colKey, val, clampLines, handlers, meta) {
   // (the text then overflows past the clamped height instead of truncating).
   const wrap = h('div', { class: 'linkCellRow' });
   const cell = buildTextCell(rowId, colKey, val, clampLines, handlers, meta);
-  // A URL is always left-to-right, even in a right-to-left table (otherwise
-  // its ellipsis lands at the wrong end); a Hebrew note keeps its own direction.
-  cell.querySelector('.cellText').setAttribute('dir', 'auto');
   wrap.appendChild(cell);
   if (looksLikeUrl(val)) {
     const open = linkOpenIcon();
@@ -405,6 +405,10 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.863 1.002 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>';
   settingsBtn.addEventListener('click', () => handlers.onOpenSettings());
   tabs.appendChild(settingsBtn);
+  const connectionsBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'connectionsBtn', title: 'Connections: Gemini key and Google backup', 'aria-label': 'Connections' });
+  connectionsBtn.innerHTML = CONNECTIONS_ICON_SVG;
+  connectionsBtn.addEventListener('click', () => handlers.onOpenConnections());
+  tabs.appendChild(connectionsBtn);
   const autoFillBtn = h('button', { class: 'settingsTabBtn', type: 'button', id: 'autoFillSettingsBtn', title: 'Auto-fill settings', 'aria-label': 'Auto-fill settings' });
   autoFillBtn.innerHTML =
     '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"></path><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"></path></svg>';
@@ -659,11 +663,18 @@ export function flashCellFor(rowId, colKey, value) {
   });
 }
 
+// The text direction setting ('auto' | 'ltr' | 'rtl'), kept on <html> by app.js
+// the same way the table's own direction is.
+function textDirection() {
+  return document.documentElement.getAttribute('data-text-dir') || 'auto';
+}
+
 function openCellEditor(anchorEl, rowId, colKey, currentValue, handlers) {
   const editor = document.getElementById('cellEditor');
   const input = document.getElementById('cellEditorInput');
   const rect = anchorEl.getBoundingClientRect();
   input.value = currentValue;
+  input.setAttribute('dir', textDirection());
   activeEditCell = { rowId, colKey };
   editor.style.display = 'block';
   let top = rect.bottom + 6;

@@ -11,7 +11,9 @@ export const state = {
   activeGroup: DEFAULT_GROUPS[0].id,
   apiKey: '',
   resume: { text: '', fileName: '', updatedAt: 0 }, // see getResume in storage.js
-  direction: 'ltr',
+  direction: 'ltr', // the table's direction
+  textDirection: 'auto', // 'auto' | 'ltr' | 'rtl' - the text inside cells
+  theme: '', // 'light' | 'dark', or '' to follow the system
   fixedColWidths: { star: 36, company: 150, role: 160 },
   // One sort for the whole table (see sortedRows in app.js), independent of
   // the active tab - { key: null, dir: 'asc' } means "unsorted" (insertion
