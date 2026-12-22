@@ -85,9 +85,25 @@ table.track tbody td.fixedCol.role{
 .groupTabs{
   display:flex;
   gap:4px;
-  flex-wrap:wrap;
+  flex-wrap:nowrap;
   align-items:center;
-  margin-bottom:10px;
+  flex:1 1 auto;
+  min-width:0;
+}
+.groupTabs > *{
+  flex:0 0 auto;
+}
+.groupTabs > .groupTabScroll{
+  flex:0 1 auto;
+  min-width:0;
+  display:flex;
+  gap:4px;
+  align-items:center;
+  overflow-x:auto;
+  padding:2px 0;
+}
+.groupTabScroll > *{
+  flex:0 0 auto;
 }
 /* Settings - first in the tabs row (the top bar only holds the brand). Solid border (vs. .groupTabAdd's dashed one below)
    sets it apart as a different kind of action from the tabs themselves. */

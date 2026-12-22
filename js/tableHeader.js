@@ -159,8 +159,9 @@ export function buildGroupTab(g, isActive, groups, handlers) {
       if (settled) return;
       settled = true;
       const name = input.value.trim();
-      if (name && name !== g.name) handlers.onRenameGroup(g.id, name);
-      else showLabel();
+      if (name && name !== g.name) {
+        if (handlers.onRenameGroup(g.id, name) === false) showLabel();
+      } else showLabel();
     };
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {

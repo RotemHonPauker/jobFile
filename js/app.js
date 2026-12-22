@@ -292,7 +292,7 @@ async function applyImport(parsedSheets, assignments, rowCount) {
   showDataMsg('Imported ' + rows.length + ' opportunities across ' + groups.length + ' tab' + (groups.length === 1 ? '' : 's') + '.');
 }
 
-// Only reached when some tab would end up with more than 7 columns (see
+// Only reached when some tab would end up with more than 10 columns (see
 // hasOverflow) - lets the person move columns to another tab, or a brand
 // new one, before anything is actually written.
 function openImportMapModal(plan) {

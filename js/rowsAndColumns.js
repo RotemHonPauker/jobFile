@@ -260,9 +260,17 @@ export const tableHandlers = {
   },
   onRenameGroup: (groupId, name) => {
     const idx = state.groups.findIndex((g) => g.id === groupId);
-    if (idx === -1) return;
+    if (idx === -1) return false;
+    // Tab names must be unique (ignoring case): backups and Excel files use
+    // them as worksheet names, which cannot repeat.
+    const taken = state.groups.some((g, i) => i !== idx && g.name.trim().toLowerCase() === name.trim().toLowerCase());
+    if (taken) {
+      showGroupMsg('Another tab is already called "' + name + '". Pick a different name.');
+      return false;
+    }
     state.groups[idx] = { ...state.groups[idx], name };
     persistGroups();
+    return true;
   },
   // The tab menu (tableMenus.js) works by id, same as every other table handler -
   // groupHandlers below (also used by the settings columns list) works by
@@ -306,7 +314,7 @@ export function columnCountIn(groupId, excludeIdx) {
 // Used by the table's own "+" add-column header. Returns true on success.
 function addColumnToGroup(label, groupId) {
   if (columnCountIn(groupId, -1) >= MAX_COLUMNS_PER_GROUP) {
-    showGroupMsg('That tab already has 7 columns — the most a tab can hold. Pick another tab or add a new one.');
+    showGroupMsg('That tab already has 10 columns — the most a tab can hold. Pick another tab or add a new one.');
     return false;
   }
   state.columns = state.columns.concat([{ key: newId('col_'), label, group: groupId, width: DEFAULT_COL_WIDTH }]);
@@ -347,7 +355,7 @@ function moveColumnToGroup(key, groupId) {
   const idx = state.columns.findIndex((c) => c.key === key);
   if (idx === -1) return;
   if (columnCountIn(groupId, idx) >= MAX_COLUMNS_PER_GROUP) {
-    showGroupMsg('That tab already has 7 columns — the most a tab can hold.');
+    showGroupMsg('That tab already has 10 columns — the most a tab can hold.');
     return;
   }
   state.columns[idx] = { ...state.columns[idx], group: groupId };

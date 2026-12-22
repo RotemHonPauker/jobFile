@@ -3,6 +3,9 @@
    row-picker used by a couple of them. */
 /* ---------- modals ---------- */
 .modalOverlay{
+  /* Windows keep their own fixed layout: the table's direction setting
+     (<html dir>) must not flip them. */
+  direction:ltr;
   position:fixed;
   inset:0;
   background:rgba(20,18,12,.45);
@@ -349,7 +352,9 @@
   color:var(--text);
 }
 .backupChip{
-  margin-inline-start:auto;
+  flex:0 0 auto;
+  unicode-bidi:isolate;
+  direction:ltr;
   padding:4px 11px;
   border-radius:999px;
   border:1px solid var(--border);

@@ -14,7 +14,7 @@ const LS_SORT = 'jobfile.sort';
 const LS_RESUME = 'jobfile.resume'; // { text, fileName, updatedAt }
 
 // How many columns a single tab/group may hold, enforced in the UI.
-export const MAX_COLUMNS_PER_GROUP = 7;
+export const MAX_COLUMNS_PER_GROUP = 10;
 
 // A dynamic column's type: how its values are compared when sorting, and
 // (for 'link') whether its cells get an "open link" icon. Fixed fields

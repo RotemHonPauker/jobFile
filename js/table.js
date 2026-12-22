@@ -418,11 +418,26 @@ export function renderTable(wrapEl, rows, columns, groups, activeGroupId, fixedW
   resumeBtn.innerHTML = RESUME_ICON_SVG;
   resumeBtn.addEventListener('click', () => handlers.onOpenResume());
   tabs.appendChild(resumeBtn);
-  groups.forEach((g) => tabs.appendChild(buildGroupTab(g, g.id === activeGroupId, groups, handlers)));
+  tabs.appendChild(h('span', { class: 'headerDivider', 'aria-hidden': 'true' }));
+  // Only the tabs scroll sideways (when there are many); the buttons before
+  // them and the "+" after them stay where they are.
+  const tabScroll = h('div', { class: 'groupTabScroll' });
+  groups.forEach((g) => tabScroll.appendChild(buildGroupTab(g, g.id === activeGroupId, groups, handlers)));
+  tabs.appendChild(tabScroll);
   const addTabBtn = h('button', { class: 'groupTabAdd', type: 'button', title: 'Add tab' }, ['+']);
   addTabBtn.addEventListener('click', () => handlers.onAddGroup());
   tabs.appendChild(addTabBtn);
-  wrapEl.appendChild(tabs);
+  // The tabs live in the top bar, beside the brand, not above the table.
+  const slot = document.getElementById('headerTabs');
+  if (slot) {
+    slot.innerHTML = '';
+    slot.appendChild(tabs);
+    // The row scrolls sideways when there are many tabs; keep the open one in view.
+    const open = tabScroll.querySelector('.groupTab.active');
+    if (open) open.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  } else {
+    wrapEl.appendChild(tabs);
+  }
 
   const colSpecs = buildColSpecs(fixedWidths, visibleColumns);
   const table = h('table', { class: 'track' });
