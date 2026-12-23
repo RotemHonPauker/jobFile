@@ -2,6 +2,8 @@
 // schema, the tab/group each column belongs to, and text direction.
 // All small, so (unlike the rows in js/db.js) they don't need async storage.
 
+import { LANGUAGES, DEFAULT_LANGUAGES } from './languages.js';
+
 const LS_API_KEY = 'jobfile.geminiApiKey';
 const LS_COLUMNS = 'jobfile.columns';
 const LS_GROUPS = 'jobfile.groups';
@@ -9,6 +11,7 @@ const LS_ACTIVE_GROUP = 'jobfile.activeGroup';
 const LS_DIRECTION = 'jobfile.direction'; // 'ltr' | 'rtl' - the table's direction
 const LS_TEXT_DIRECTION = 'jobfile.textDirection'; // 'auto' | 'ltr' | 'rtl' - text inside cells
 const LS_THEME = 'jobfile.theme'; // 'light' | 'dark' (absent = follow the system)
+const LS_LANGUAGES = 'jobfile.languages'; // codes of the languages the person works in
 const LS_FIXED_WIDTHS = 'jobfile.fixedColWidths';
 const LS_SORT = 'jobfile.sort';
 const LS_RESUME = 'jobfile.resume'; // { text, fileName, updatedAt }
@@ -299,5 +302,27 @@ export function saveResume(resume) {
     localStorage.setItem(LS_RESUME, JSON.stringify(resume));
   } catch {
     /* storage full or blocked - nothing sensible to do */
+  }
+}
+
+// Always at least one known code; the default is English and Hebrew.
+export function getLanguages() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_LANGUAGES) || 'null');
+    if (Array.isArray(raw)) {
+      const known = LANGUAGES.map((l) => l.code).filter((c) => raw.includes(c));
+      if (known.length) return known;
+    }
+  } catch {
+    // fall through to the default
+  }
+  return DEFAULT_LANGUAGES.slice();
+}
+
+export function setLanguages(codes) {
+  try {
+    localStorage.setItem(LS_LANGUAGES, JSON.stringify(codes));
+  } catch {
+    // storage unavailable: the choice lasts until the page is closed
   }
 }

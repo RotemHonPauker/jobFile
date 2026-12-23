@@ -2,9 +2,10 @@
 // settings modal, and Excel export / import. Row and column editing lives in
 // rowsAndColumns.js; shared state in state.js.
 
+import { LANGUAGES } from './languages.js';
 import { clearRows, putAllRows } from './db.js';
 import { exportToExcel, readWorkbookFile, planImport, finalizeImport, countsByDestination, hasOverflow } from './exportImport.js';
-import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getTextDirection, setTextDirection, getTheme, setTheme, getFixedColWidths, getSort, getResume, DEFAULT_COLUMN_TYPE } from './storage.js';
+import { getApiKey, getColumns, saveColumns, getGroups, saveGroups, getActiveGroup, setActiveGroup, MAX_COLUMNS_PER_GROUP, getDirection, setDirection, getTextDirection, setTextDirection, getLanguages, setLanguages, getTheme, setTheme, getFixedColWidths, getSort, getResume, DEFAULT_COLUMN_TYPE } from './storage.js';
 import { fmtErr, showToast } from './utils.js';
 import { renderTable, initCellEditor } from './table.js';
 import { initColMenu, initTabMenu, initCellContextMenu } from './tableMenus.js';
@@ -141,8 +142,34 @@ function initSettingsModal() {
   document.getElementById('textDirAutoBtn').addEventListener('click', () => applyTextDirection('auto'));
   document.getElementById('textDirLtrBtn').addEventListener('click', () => applyTextDirection('ltr'));
   document.getElementById('textDirRtlBtn').addEventListener('click', () => applyTextDirection('rtl'));
+  buildLanguageGrid();
   document.getElementById('themeLightBtn').addEventListener('click', () => applyTheme('light'));
   document.getElementById('themeDarkBtn').addEventListener('click', () => applyTheme('dark'));
+}
+
+// One toggle per supported language. At least one stays selected: the last
+// one is locked. The auto-fill window reads state.languages each time it opens.
+function buildLanguageGrid() {
+  const grid = document.getElementById('langGrid');
+  LANGUAGES.forEach((l) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'langChip';
+    b.dataset.code = l.code;
+    const code = document.createElement('span');
+    code.className = 'langChipCode';
+    code.textContent = l.code;
+    b.appendChild(code);
+    b.appendChild(document.createTextNode(l.name));
+    b.addEventListener('click', () => {
+      const on = state.languages.includes(l.code);
+      if (on && state.languages.length === 1) return;
+      state.languages = LANGUAGES.map((x) => x.code).filter((c) => (c === l.code ? !on : state.languages.includes(c)));
+      setLanguages(state.languages);
+      syncSettingsControls();
+    });
+    grid.appendChild(b);
+  });
 }
 
 function initGeminiKeyField() {
@@ -212,6 +239,11 @@ function syncSettingsControls() {
   const theme = currentTheme();
   document.getElementById('themeLightBtn').classList.toggle('active', theme === 'light');
   document.getElementById('themeDarkBtn').classList.toggle('active', theme === 'dark');
+  document.querySelectorAll('.langChip').forEach((b) => {
+    const on = state.languages.includes(b.dataset.code);
+    b.classList.toggle('active', on);
+    b.classList.toggle('locked', on && state.languages.length === 1);
+  });
   const keyInput = document.getElementById('geminiKeyInput');
   if (document.activeElement !== keyInput) keyInput.value = state.apiKey || '';
 }
@@ -408,6 +440,7 @@ async function boot() {
   initResumeSettings(); // after the line above: it shows what was just loaded
   state.direction = getDirection();
   state.textDirection = getTextDirection();
+  state.languages = getLanguages();
   state.theme = getTheme();
   state.fixedColWidths = getFixedColWidths();
   state.sort = getSort();

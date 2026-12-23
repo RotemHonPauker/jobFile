@@ -1,6 +1,10 @@
-# Tamiza: Your Job Search, Minus the Noise
+<p align="center">
+  <img src="icons/icon-512.png" alt="Tamiza logo" width="110">
+</p>
 
-**One table for every opportunity. Gemini does the research, and shapes your resume to fit.**
+<h1 align="center">Tamiza: Your Job Search, Minus the Noise</h1>
+
+<p align="center"><strong>You find the jobs. Gemini gathers the data that shows which ones deserve your time, then fits your resume to each, so all that's left is to apply.</strong></p>
 
 Fifteen tabs open, a spreadsheet you stopped trusting, and the same questions about every company: what do they actually make, who are their customers, how big are they, is there an office near me? Then a posting that needs a resume tweaked for it, and a day later you can't remember which version went where.
 
@@ -31,7 +35,7 @@ Open **[rotemhonpauker.github.io/jobFile](https://rotemhonpauker.github.io/jobFi
 
 ## 🔑 Gemini key
 
-Gemini is the heart of Tamiza: it does the research, reads your resume and tailors it. It runs on your own free key, and creating one takes about 2 minutes.
+Gemini is the heart of Tamiza: it looks up each company and role, reads your resume and tailors it. It runs on your own free key, and creating one takes about 2 minutes.
 
 **How to get one.** Open **aistudio.google.com**, press **Create API key**, and paste it into **Connections**, the cloud button next to the settings button.
 

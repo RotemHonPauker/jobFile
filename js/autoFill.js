@@ -23,6 +23,7 @@ import { generateText, searchJson } from './gemini.js';
 import { buildColumnPromptRequest, buildAutoFillPrompt } from './prompts.js';
 import { setColumnAutoFill } from './rowsAndColumns.js';
 import { renderTableOnly } from './app.js';
+import { languageName, columnLanguageName } from './languages.js';
 
 /* ---------------- settings window ---------------- */
 
@@ -34,6 +35,9 @@ export function openAutoFillSettings() {
 }
 
 export function initAutoFillSettings() {
+  document.addEventListener('click', () => {
+    document.querySelectorAll('.autoFillLangWrap.open').forEach((w) => w.classList.remove('open'));
+  });
   document.getElementById('autoFillClose').addEventListener('click', () => {
     document.getElementById('autoFillModal').classList.remove('open');
   });
@@ -89,6 +93,36 @@ function buildColumnItem(col, group) {
   preview.appendChild(chevron);
   item.appendChild(preview);
 
+  // The language the answer is written in, next to Create / Polish: Auto (the
+  // language of the guidelines) or a short code from Settings > Languages.
+  // Press it to pick. With a single chosen language there is nothing to
+  // pick: it is shown, locked.
+  const chosen = state.languages;
+  let lang = chosen.includes(col.autoFillLang) ? col.autoFillLang : '';
+  const langWrap = h('div', { class: 'autoFillLangWrap' });
+  const langBtn = h('button', { class: 'btn btn-small autoFillLangBtn', type: 'button' });
+  const langMenu = h('div', { class: 'autoFillLangMenu' });
+  const langOptions = [];
+  (chosen.length === 1 ? [] : [''].concat(chosen)).forEach((code) => {
+    const o = h('button', { type: 'button', class: 'autoFillLangOpt', text: code || 'Auto', title: code ? languageName(code) : 'The language of the guidelines' });
+    o.addEventListener('click', () => {
+      lang = code;
+      langWrap.classList.remove('open');
+      sync();
+      save();
+    });
+    langOptions.push([code, o]);
+    langMenu.appendChild(o);
+  });
+  if (chosen.length === 1) langBtn.disabled = true;
+  langBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    langWrap.classList.toggle('open');
+  });
+  langWrap.appendChild(langBtn);
+  langWrap.appendChild(langMenu);
+  item.appendChild(langWrap);
+
   const genBtn = h('button', { class: 'btn btn-small autoFillGenBtn', type: 'button' });
   item.appendChild(genBtn);
 
@@ -136,6 +170,10 @@ function buildColumnItem(col, group) {
     flagDefs.forEach(([name, , tag]) => {
       if (flagChecks[name].checked) tags.appendChild(h('span', { class: 'autoFillTag', text: tag }));
     });
+    const shown = chosen.length === 1 ? chosen[0] : lang;
+    langBtn.textContent = shown || 'Auto';
+    langBtn.title = shown ? languageName(shown) : 'Language: the language of the guidelines';
+    langOptions.forEach(([code, o]) => o.classList.toggle('active', code === lang));
   }
   sync();
 
@@ -154,6 +192,7 @@ function buildColumnItem(col, group) {
       enabled: check.checked,
       usesPosting: flagChecks.usesPosting.checked,
       usesResume: flagChecks.usesResume.checked,
+      lang,
     });
   }
 
@@ -257,7 +296,7 @@ export async function runAutoFill(row) {
     if (c.usesPosting && !postingText) missing.push('a job posting');
     if (c.usesResume && !resumeText) missing.push('your resume');
     if (missing.length) skipped.push(c.label + ' (needs ' + missing.join(' and ') + ')');
-    else columns.push({ key: c.key, label: c.label, prompt: c.autoFillPrompt, uses });
+    else columns.push({ key: c.key, label: c.label, prompt: c.autoFillPrompt, uses, language: columnLanguageName(c, state.languages) });
   }
   if (columns.length === 0) {
     showToast('Nothing to fill: ' + skipped.join(', ') + '.');

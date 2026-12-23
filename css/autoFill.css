@@ -30,7 +30,7 @@
    and - only when opened - the editor and a message on their own lines. */
 .autoFillItem{
   display:grid;
-  grid-template-columns:190px minmax(0, 1fr) auto;
+  grid-template-columns:190px minmax(0, 1fr) auto auto;
   align-items:center;
   column-gap:12px;
   row-gap:8px;
@@ -572,4 +572,53 @@
   border:1px solid var(--border);
   border-radius:9px;
   background:var(--surface);
+}
+
+/* The language of the answer: a small button next to Create / Polish that
+   opens a short menu of Auto and the codes from Settings > Languages. */
+.autoFillLangWrap{
+  position:relative;
+}
+.autoFillLangBtn{
+  min-width:52px;
+  font-weight:600;
+}
+.autoFillLangBtn:disabled{
+  cursor:default;
+  opacity:1;
+  color:var(--text-dim);
+}
+.autoFillLangMenu{
+  display:none;
+  position:absolute;
+  inset-inline-end:0;
+  top:calc(100% + 4px);
+  z-index:5;
+  width:max-content;
+  max-width:230px;
+  flex-wrap:wrap;
+  gap:4px;
+  padding:6px;
+  border:1px solid var(--border);
+  border-radius:10px;
+  background:var(--surface);
+  box-shadow:0 6px 20px rgba(0,0,0,.18);
+}
+.autoFillLangWrap.open .autoFillLangMenu{
+  display:flex;
+}
+.autoFillLangOpt{
+  padding:5px 9px;
+  border:1px solid var(--border);
+  border-radius:7px;
+  background:var(--surface);
+  color:var(--text-dim);
+  font-size:12px;
+  font-weight:600;
+  cursor:pointer;
+}
+.autoFillLangOpt.active{
+  background:var(--accent);
+  border-color:var(--accent);
+  color:var(--accent-ink);
 }

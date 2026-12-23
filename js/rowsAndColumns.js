@@ -406,7 +406,9 @@ function persistColumns() {
 // can't take part without a prompt. Three more flags say what the column
 // works from: `usesPosting` / `usesResume` (the row's job posting and the
 // person's resume are added to the auto-fill request for this column) and
-// `guidesTailoring` (the cell's text steers resume tailoring). Any field left
+// `guidesTailoring` (the cell's text steers resume tailoring), and
+// `autoFillLang`, a language code the answer is written in ('' = Auto, see
+// languages.js). Any field left
 // out of `patch` stays as it is. Saved to storage only - nothing on screen
 // depends on these, so no re-render.
 export function setColumnAutoFill(key, patch) {
@@ -423,6 +425,7 @@ export function setColumnAutoFill(key, patch) {
     usesPosting: flag('usesPosting'),
     usesResume: flag('usesResume'),
     guidesTailoring: flag('guidesTailoring'),
+    autoFillLang: patch.lang == null ? cur.autoFillLang || '' : String(patch.lang),
   };
   saveColumns(state.columns);
 }

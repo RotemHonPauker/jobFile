@@ -33,12 +33,13 @@ export function buildColumnPromptRequest({ columnName, tabName, draft }) {
 // a link), the model may get the job posting and the person's resume - but
 // only when at least one switched-on column is marked as using them, so the
 // long texts are not paid for otherwise. columns: [{ key, label, prompt,
-// uses: ['job posting' | 'resume', ...] }]; posting/resume: text or ''.
+// uses: ['job posting' | 'resume', ...], language: 'Hebrew' | '' }]; posting/resume: text or ''.
 export function buildAutoFillPrompt({ company, role, columns, posting, resume }) {
   const list = columns
     .map((c) => {
       const uses = c.uses && c.uses.length ? ' [use the ' + c.uses.join(' and the ') + ' below for this column]' : '';
-      return '- key "' + c.key + '" (column "' + c.label + '")' + uses + ': ' + c.prompt.replace(/\s+/g, ' ').trim();
+      const lang = c.language ? ' [write the answer in ' + c.language + ']' : '';
+      return '- key "' + c.key + '" (column "' + c.label + '")' + uses + lang + ': ' + c.prompt.replace(/\s+/g, ' ').trim();
     })
     .join('\n');
   const materials =
@@ -57,6 +58,7 @@ export function buildAutoFillPrompt({ company, role, columns, posting, resume })
     '- Anything you say about the candidate must come from the resume text above. Never credit the candidate with ' +
     'experience, skills or achievements that are not written there.\n' +
     '- Never open or follow links; work from search results and the text above only.\n' +
+    '- Write each value in the language named for its column. For a column with no language named, write in the language of that column\'s own guidelines.\n' +
     '- Keep each value short, in plain text.\n\n' +
     'Reply with one JSON object and nothing else, in the shape {"values": {"<key>": "<text>"}}, ' +
     'with every key listed above (an empty string where there is nothing reliable).'

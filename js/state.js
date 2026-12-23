@@ -13,6 +13,7 @@ export const state = {
   resume: { text: '', fileName: '', updatedAt: 0 }, // see getResume in storage.js
   direction: 'ltr', // the table's direction
   textDirection: 'auto', // 'auto' | 'ltr' | 'rtl' - the text inside cells
+  languages: ['EN', 'HE'], // codes chosen in Settings (see languages.js)
   theme: '', // 'light' | 'dark', or '' to follow the system
   fixedColWidths: { star: 36, company: 150, role: 160 },
   // One sort for the whole table (see sortedRows in app.js), independent of

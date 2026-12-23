@@ -2,6 +2,9 @@
    look reused by the cell right-click "Copy" menu and the tab menu). */
 /* ---------- column header menu (opens the same way the cell editor does) ---------- */
 .colMenu{
+  /* Menus keep one fixed layout in either table direction, so the move-left
+     arrow stays on the left and the move-right arrow on the right. */
+  direction:ltr;
   min-width:170px;
   padding:4px;
 }
